@@ -1,178 +1,112 @@
 <?php
-header('Content-Type: text/html; charset=utf-8');
-echo "<h1>🔍 Test des APIs Dashboard</h1>";
-echo "<style>
-    .success { color: green; font-weight: bold; }
-    .error { color: red; font-weight: bold; }
-    .warning { color: orange; font-weight: bold; }
-    pre { background: #f5f5f5; padding: 10px; border-radius: 5px; overflow-x: auto; }
-</style>";
 
-// Test 1: Vérifier que les APIs existent
-echo "<h2>1. Vérification des fichiers API</h2>";
-$apiFiles = [
-    'api/transactions.php' => 'Transactions API',
-    'api/comptes.php' => 'Comptes API', 
-    'api/settings.php' => 'Settings API',
-    'api/categories.php' => 'Categories API',
-    'api/tiers.php' => 'Tiers API'
-];
+// Test script for API endpoints, designed for CLI execution.
 
-foreach ($apiFiles as $file => $desc) {
-    if (file_exists($file)) {
-        echo "<span class='success'>✅ $desc : Fichier existe</span><br>";
-    } else {
-        echo "<span class='error'>❌ $desc : Fichier manquant ($file)</span><br>";
-    }
+// --- Helper Functions ---
+function print_status($message, $is_success)
+{
+    $color = $is_success ? "\033[32m" : "\033[31m"; // Green or Red
+    $symbol = $is_success ? '✅' : '❌';
+    echo $color . $symbol . " " . $message . "\033[0m" . PHP_EOL;
 }
 
-// Test 2: Test direct des APIs
-echo "<h2>2. Test des APIs Dashboard</h2>";
+// --- Test Runner ---
+define('API_TESTING_MODE', true);
+$basePath = __DIR__;
+$has_errors = false;
 
-// Simuler les appels que fait le JavaScript
-$tests = [
-    'settings' => 'api/settings.php',
-    'categories' => 'api/categories.php', 
-    'comptes' => 'api/comptes.php',
-    'clients' => 'api/tiers.php?type=client',
-    'fournisseurs' => 'api/tiers.php?type=fournisseur',
-    'stats' => 'api/transactions.php/stats',
-    'transactions' => 'api/transactions.php?limit=10'
+echo "========================================\n";
+echo "🔍 Running API Endpoint Tests...\n";
+echo "========================================\n\n";
+
+// Load database configuration once
+require_once $basePath . '/../config/database.php';
+
+// API endpoints to test
+$api_tests = [
+    'Settings'     => ['file' => 'settings.php', 'get' => []],
+    'Categories'   => ['file' => 'categories.php', 'get' => []],
+    'Comptes'      => ['file' => 'comptes.php', 'get' => []],
+    'Clients'      => ['file' => 'tiers.php', 'get' => ['type' => 'client']],
+    'Fournisseurs' => ['file' => 'tiers.php', 'get' => ['type' => 'fournisseur']],
+    'Transactions' => ['file' => 'transactions.php', 'get' => ['limit' => '10']],
 ];
 
-foreach ($tests as $name => $url) {
-    echo "<h3>Test: $name</h3>";
-    
+foreach ($api_tests as $name => $test) {
+    echo "--- Testing: $name ---\n";
+    $file_path = $basePath . '/' . $test['file'];
+
+    if (!file_exists($file_path)) {
+        print_status("API file not found: " . $file_path, false);
+        $has_errors = true;
+        continue;
+    }
+
+    // Simulate a web server environment
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['REQUEST_URI'] = '/api/' . $test['file'];
+    $_SERVER['SCRIPT_NAME'] = '/api/' . $test['file'];
+    $_GET = $test['get'];
+
+    ob_start();
     try {
-        // Simuler l'appel HTTP interne
-        $fullUrl = 'http://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['REQUEST_URI']) . '/' . $url;
-        
-        $context = stream_context_create([
-            'http' => [
-                'method' => 'GET',
-                'header' => 'Content-Type: application/json',
-                'timeout' => 10
-            ]
-        ]);
-        
-        $result = @file_get_contents($fullUrl, false, $context);
-        
-        if ($result === false) {
-            echo "<span class='error'>❌ Erreur d'appel vers $url</span><br>";
-            continue;
-        }
-        
-        $data = json_decode($result, true);
-        
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            echo "<span class='error'>❌ Réponse non-JSON pour $name</span><br>";
-            echo "<pre>Réponse brute: " . htmlspecialchars(substr($result, 0, 500)) . "...</pre>";
-        } else if (isset($data['error']) && $data['error']) {
-            echo "<span class='error'>❌ Erreur API $name: " . $data['message'] . "</span><br>";
+        // The API scripts use exit(), so we can't catch exceptions from them directly.
+        // We can only check the output.
+        include $file_path;
+    } catch (Exception $e) {
+        // This will catch exceptions from the test script itself, not the included file if it exits.
+    }
+    $output = ob_get_clean();
+
+    $data = json_decode($output, true);
+
+    if (json_last_error() === JSON_ERROR_NONE) {
+        if (isset($data['error']) && $data['error']) {
+            print_status("API returned an error: " . ($data['message'] ?? 'Unknown error'), false);
+            $has_errors = true;
         } else {
-            echo "<span class='success'>✅ API $name: OK</span><br>";
-            if (isset($data['data'])) {
-                if (is_array($data['data'])) {
-                    echo "Nombre d'éléments: " . count($data['data']) . "<br>";
-                } else {
-                    echo "Type de données: " . gettype($data['data']) . "<br>";
-                }
+            print_status("API call successful.", true);
+            if (isset($data['data']) && is_array($data['data'])) {
+                echo "    -> Found " . count($data['data']) . " items." . PHP_EOL;
             }
         }
-        
-    } catch (Exception $e) {
-        echo "<span class='error'>❌ Exception pour $name: " . $e->getMessage() . "</span><br>";
-    }
-}
-
-// Test 3: Test direct de la base de données
-echo "<h2>3. Test direct base de données</h2>";
-
-try {
-    require_once 'config/database.php';
-    $db = Database::getInstance();
-    
-    // Test des tables essentielles
-    $tables = ['settings', 'categories', 'comptes', 'tiers', 'transactions'];
-    
-    foreach ($tables as $table) {
-        try {
-            $result = $db->fetchOne("SELECT COUNT(*) as count FROM $table");
-            echo "<span class='success'>✅ Table $table: " . $result['count'] . " enregistrements</span><br>";
-        } catch (Exception $e) {
-            echo "<span class='error'>❌ Table $table: " . $e->getMessage() . "</span><br>";
+    } else {
+        print_status("API did not return valid JSON.", false);
+        if (trim($output) !== '') {
+            echo "    -> Raw output: " . substr(trim($output), 0, 200) . "..." . PHP_EOL;
+        } else {
+            echo "    -> No output was produced." . PHP_EOL;
         }
+        $has_errors = true;
     }
-    
-    // Test des données spécifiques au dashboard
-    echo "<h3>Données Dashboard:</h3>";
-    
-    // Stats transactions
-    try {
-        $stats = $db->fetchOne("
-            SELECT 
-                COUNT(*) as total_transactions,
-                COALESCE(SUM(CASE WHEN type = 'recette' THEN amount ELSE 0 END), 0) as total_recettes,
-                COALESCE(SUM(CASE WHEN type = 'depense' THEN amount ELSE 0 END), 0) as total_depenses
-            FROM transactions
-        ");
-        echo "<span class='success'>✅ Stats transactions:</span><br>";
-        echo "- Total transactions: " . $stats['total_transactions'] . "<br>";
-        echo "- Total recettes: " . $stats['total_recettes'] . "€<br>";
-        echo "- Total dépenses: " . $stats['total_depenses'] . "€<br>";
-    } catch (Exception $e) {
-        echo "<span class='error'>❌ Erreur stats: " . $e->getMessage() . "</span><br>";
-    }
-    
-    // Solde total comptes
-    try {
-        $solde = $db->fetchOne("SELECT COALESCE(SUM(balance), 0) as total_balance FROM comptes WHERE is_active = TRUE");
-        echo "<span class='success'>✅ Solde total comptes: " . $solde['total_balance'] . "€</span><br>";
-    } catch (Exception $e) {
-        echo "<span class='error'>❌ Erreur solde: " . $e->getMessage() . "</span><br>";
-    }
-    
-} catch (Exception $e) {
-    echo "<span class='error'>❌ Erreur connexion BDD: " . $e->getMessage() . "</span><br>";
+    // Reset GET for next test
+    $_GET = [];
+    echo "\n";
 }
 
-echo "<h2>4. Test JavaScript (ouvrez la console F12)</h2>";
-echo "<button onclick='testJavaScriptAPIs()'>Tester les APIs JavaScript</button>";
-echo "<div id='js-results'></div>";
+// Special test for stats endpoint which uses PATH_INFO
+echo "--- Testing: Stats ---\n";
+$_SERVER['PATH_INFO'] = '/stats';
+ob_start();
+include $basePath . '/transactions.php';
+$output = ob_get_clean();
+$data = json_decode($output, true);
 
-?>
-<script>
-function testJavaScriptAPIs() {
-    const resultsDiv = document.getElementById('js-results');
-    resultsDiv.innerHTML = '<h3>Tests JavaScript en cours...</h3>';
-    
-    const tests = [
-        { name: 'Settings', url: './api/settings.php' },
-        { name: 'Categories', url: './api/categories.php' },
-        { name: 'Comptes', url: './api/comptes.php' },
-        { name: 'Stats', url: './api/transactions.php/stats' },
-        { name: 'Transactions', url: './api/transactions.php?limit=5' }
-    ];
-    
-    let results = [];
-    
-    tests.forEach(async (test, index) => {
-        try {
-            const response = await fetch(test.url);
-            const data = await response.json();
-            
-            if (data.error) {
-                results.push(`❌ ${test.name}: ${data.message}`);
-            } else {
-                results.push(`✅ ${test.name}: OK`);
-            }
-        } catch (error) {
-            results.push(`❌ ${test.name}: ${error.message}`);
-        }
-        
-        // Afficher les résultats au fur et à mesure
-        resultsDiv.innerHTML = '<h3>Résultats JavaScript:</h3>' + 
-            results.map(r => `<div style="color: ${r.startsWith('✅') ? 'green' : 'red'}">${r}</div>`).join('');
-    });
+if (json_last_error() === JSON_ERROR_NONE && empty($data['error'])) {
+    print_status("Stats API call successful.", true);
+} else {
+    print_status("Stats API call failed.", false);
+    $has_errors = true;
 }
-</script>
+echo "\n";
+
+
+// --- Final Summary ---
+echo "========================================\n";
+if ($has_errors) {
+    print_status("Testing complete. Some tests failed.", false);
+    exit(1); // Exit with error code
+} else {
+    print_status("All API tests passed successfully!", true);
+    exit(0); // Exit with success code
+}

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * API REST - Gestion des comptes
  * Gestion de Caisse Régie - Version 2.0.0
@@ -25,39 +26,39 @@ try {
     // Charger la configuration et les classes
     require_once __DIR__ . '/../config/database.php';
     require_once __DIR__ . '/../classes/Compte.php';
-    
+
     $compte = new Compte();
     $method = $_SERVER['REQUEST_METHOD'];
-    
+
     // Récupérer les paramètres GET
     $params = $_GET;
-    
+
     // Récupérer les données POST/PUT
     $input = file_get_contents('php://input');
     $data = json_decode($input, true) ?? [];
-    
+
     // Router selon la méthode HTTP
     switch ($method) {
         case 'GET':
             handleGet($compte, $params);
             break;
-            
+
         case 'POST':
             handlePost($compte, $data);
             break;
-            
+
         case 'PUT':
             handlePut($compte, $data, $params);
             break;
-            
+
         case 'DELETE':
             handleDelete($compte, $params);
             break;
-            
+
         default:
             jsonError('Méthode HTTP non supportée', 405);
     }
-    
+
 } catch (Exception $e) {
     error_log("Erreur API comptes: " . $e->getMessage());
     jsonError('Erreur serveur: ' . $e->getMessage(), 500);
@@ -66,7 +67,8 @@ try {
 /**
  * Gérer les requêtes GET
  */
-function handleGet($compte, $params) {
+function handleGet($compte, $params)
+{
     // GET /api/comptes.php?id=123 - Obtenir un compte
     if (isset($params['id'])) {
         try {
@@ -77,7 +79,7 @@ function handleGet($compte, $params) {
         }
         return;
     }
-    
+
     // GET /api/comptes.php?id=123&action=stats - Statistiques d'un compte
     if (isset($params['id']) && isset($params['action']) && $params['action'] === 'stats') {
         try {
@@ -89,7 +91,7 @@ function handleGet($compte, $params) {
         }
         return;
     }
-    
+
     // GET /api/comptes.php?id=123&action=historique - Historique d'un compte
     if (isset($params['id']) && isset($params['action']) && $params['action'] === 'historique') {
         try {
@@ -101,7 +103,7 @@ function handleGet($compte, $params) {
         }
         return;
     }
-    
+
     // GET /api/comptes.php?action=resume - Résumé de tous les comptes
     if (isset($params['action']) && $params['action'] === 'resume') {
         try {
@@ -112,7 +114,7 @@ function handleGet($compte, $params) {
         }
         return;
     }
-    
+
     // GET /api/comptes.php?id=123&action=solde&date=YYYY-MM-DD - Solde à une date
     if (isset($params['id']) && isset($params['action']) && $params['action'] === 'solde') {
         try {
@@ -124,17 +126,17 @@ function handleGet($compte, $params) {
         }
         return;
     }
-    
+
     // GET /api/comptes.php - Liste des comptes
     try {
         $filters = [
             'type' => $params['type'] ?? null,
             'search' => $params['search'] ?? null
         ];
-        
+
         $result = $compte->getList($filters);
         jsonSuccess($result);
-        
+
     } catch (Exception $e) {
         jsonError($e->getMessage(), 400);
     }
@@ -143,7 +145,8 @@ function handleGet($compte, $params) {
 /**
  * Gérer les requêtes POST
  */
-function handlePost($compte, $data) {
+function handlePost($compte, $data)
+{
     // POST /api/comptes.php - Créer un nouveau compte
     try {
         $result = $compte->create($data);
@@ -156,13 +159,14 @@ function handlePost($compte, $data) {
 /**
  * Gérer les requêtes PUT
  */
-function handlePut($compte, $data, $params) {
+function handlePut($compte, $data, $params)
+{
     // PUT /api/comptes.php?id=123 - Mettre à jour un compte
     if (!isset($params['id'])) {
         jsonError('ID de compte requis', 400);
         return;
     }
-    
+
     try {
         $result = $compte->update($params['id'], $data);
         jsonSuccess($result, 'Compte mis à jour avec succès');
@@ -174,13 +178,14 @@ function handlePut($compte, $data, $params) {
 /**
  * Gérer les requêtes DELETE
  */
-function handleDelete($compte, $params) {
+function handleDelete($compte, $params)
+{
     // DELETE /api/comptes.php?id=123 - Supprimer un compte
     if (!isset($params['id'])) {
         jsonError('ID de compte requis', 400);
         return;
     }
-    
+
     try {
         $result = $compte->delete($params['id']);
         jsonSuccess($result);
@@ -188,5 +193,3 @@ function handleDelete($compte, $params) {
         jsonError($e->getMessage(), 400);
     }
 }
-
-?>

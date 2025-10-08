@@ -40,8 +40,8 @@ CREATE USER caisse_user WITH
 CREATE DATABASE caisse_regie 
     WITH OWNER caisse_user
     ENCODING 'UTF8'
-    LC_COLLATE = 'fr_FR.UTF-8'
-    LC_CTYPE = 'fr_FR.UTF-8'
+    LC_COLLATE = 'en_US.UTF-8'
+    LC_CTYPE = 'en_US.UTF-8'
     TEMPLATE template0;
 \echo 'Base de donnees caisse_regie creee'
 
@@ -50,17 +50,18 @@ GRANT ALL PRIVILEGES ON DATABASE caisse_regie TO caisse_user;
 \echo 'Privileges accordes'
 
 -- Se connecter à la nouvelle base
-\c caisse_regie caisse_user
+-- La connexion doit être faite manuellement après ce script.
+-- \c caisse_regie caisse_user
 
--- Créer l'extension UUID si disponible
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-\echo 'Extension UUID activee'
+-- La création des extensions et tables est gérée par `database/schema.sql`.
+-- CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- \echo 'Extension UUID activee'
 
 -- Vérifier la connexion
-SELECT 
-    current_database() as database_name,
-    current_user as connected_user,
-    version() as postgresql_version;
+-- SELECT
+--     current_database() as database_name,
+--     current_user as connected_user,
+--     version() as postgresql_version;
 
 \echo ''
 \echo '================================================================'

@@ -1,11 +1,18 @@
 -- Création de la base de données pour l'application de gestion de caisse
 -- PostgreSQL Schema for Caisse Management System
 
+-- Drop existing tables to ensure a clean slate
+DROP TABLE IF EXISTS transactions CASCADE;
+DROP TABLE IF EXISTS tiers CASCADE;
+DROP TABLE IF EXISTS categories CASCADE;
+DROP TABLE IF EXISTS comptes CASCADE;
+DROP TABLE IF EXISTS settings CASCADE;
+
 -- Extension pour UUID
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Table des paramètres de l'application
-CREATE TABLE IF NOT EXISTS settings (
+CREATE TABLE settings (
     id SERIAL PRIMARY KEY,
     setting_key VARCHAR(100) UNIQUE NOT NULL,
     setting_value TEXT,
@@ -14,9 +21,9 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 -- Table des comptes (caisses et banques)
-CREATE TABLE IF NOT EXISTS comptes (
+CREATE TABLE comptes (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL UNIQUE,
     type VARCHAR(50) NOT NULL CHECK (type IN ('caisse', 'banque')),
     balance DECIMAL(15,2) DEFAULT 0.00,
     bank VARCHAR(255),
@@ -27,7 +34,7 @@ CREATE TABLE IF NOT EXISTS comptes (
 );
 
 -- Table des catégories
-CREATE TABLE IF NOT EXISTS categories (
+CREATE TABLE categories (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) UNIQUE NOT NULL,
     description TEXT,
@@ -37,7 +44,7 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 
 -- Table des tiers (clients et fournisseurs)
-CREATE TABLE IF NOT EXISTS tiers (
+CREATE TABLE tiers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     code VARCHAR(50) UNIQUE,
     type VARCHAR(20) NOT NULL CHECK (type IN ('client', 'fournisseur')),
@@ -55,7 +62,7 @@ CREATE TABLE IF NOT EXISTS tiers (
 );
 
 -- Table des transactions
-CREATE TABLE IF NOT EXISTS transactions (
+CREATE TABLE transactions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     type VARCHAR(20) NOT NULL CHECK (type IN ('recette', 'depense', 'virement_debit', 'virement_credit')),
     description TEXT NOT NULL,
@@ -91,10 +98,15 @@ END;
 $$ language 'plpgsql';
 
 -- Triggers pour auto-update des timestamps
+DROP TRIGGER IF EXISTS update_settings_updated_at ON settings;
 CREATE TRIGGER update_settings_updated_at BEFORE UPDATE ON settings FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_comptes_updated_at ON comptes;
 CREATE TRIGGER update_comptes_updated_at BEFORE UPDATE ON comptes FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_categories_updated_at ON categories;
 CREATE TRIGGER update_categories_updated_at BEFORE UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_tiers_updated_at ON tiers;
 CREATE TRIGGER update_tiers_updated_at BEFORE UPDATE ON tiers FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_transactions_updated_at ON transactions;
 CREATE TRIGGER update_transactions_updated_at BEFORE UPDATE ON transactions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Données initiales
@@ -113,10 +125,10 @@ INSERT INTO categories (name, description) VALUES
 ON CONFLICT (name) DO NOTHING;
 
 -- Comptes par défaut
-INSERT INTO comptes (id, name, type, balance, bank, description) VALUES 
-('caisse_1'::uuid, 'Caisse Principale', 'caisse', 1000.00, '', 'Caisse principale'),
-('banque_1'::uuid, 'Compte Courant', 'banque', 5000.00, 'BNP Paribas', 'Compte courant principal')
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO comptes (name, type, balance, bank, description) VALUES
+('Caisse Principale', 'caisse', 1000.00, '', 'Caisse principale'),
+('Compte Courant', 'banque', 5000.00, 'BNP Paribas', 'Compte courant principal')
+ON CONFLICT (name) DO NOTHING;
 
 -- Vue pour les statistiques rapides
 CREATE OR REPLACE VIEW v_stats AS
