@@ -1,4 +1,20 @@
 // main.js
+
+// --- Fonctions Utilitaires de Sécurité ---
+/**
+ * Sanitize a string to prevent XSS attacks before inserting into HTML.
+ * @param {string} str The string to sanitize.
+ * @returns {string} The sanitized string.
+ */
+function sanitizeHTML(str) {
+    if (str === null || str === undefined) {
+        return '';
+    }
+    const temp = document.createElement('div');
+    temp.textContent = String(str);
+    return temp.innerHTML;
+}
+
 // Configuration de l'API
 const API_BASE = '/caisse-regie/api';
 
@@ -446,17 +462,17 @@ function updateRecentTransactionsTable(transactions) {
     
     tbody.innerHTML = transactions.map(transaction => `
         <tr>
-            <td class="px-4 py-2">${formatDate(transaction.date)}</td>
+            <td class="px-4 py-2">${sanitizeHTML(formatDate(transaction.date))}</td>
             <td class="px-4 py-2">
-                <span class="px-2 py-1 rounded text-xs ${getTypeClass(transaction.type)}">
-                    ${getTypeLabel(transaction.type)}
+                <span class="px-2 py-1 rounded text-xs ${sanitizeHTML(getTypeClass(transaction.type))}">
+                    ${sanitizeHTML(getTypeLabel(transaction.type))}
                 </span>
             </td>
-            <td class="px-4 py-2">${transaction.description}</td>
-            <td class="px-4 py-2">${transaction.account_name || 'N/A'}</td>
-            <td class="px-4 py-2">${transaction.tiers_name || '-'}</td>
-            <td class="px-4 py-2 text-right ${getAmountClass(transaction.type)}">
-                ${formatCurrency(transaction.amount)}
+            <td class="px-4 py-2">${sanitizeHTML(transaction.description)}</td>
+            <td class="px-4 py-2">${sanitizeHTML(transaction.account_name || 'N/A')}</td>
+            <td class="px-4 py-2">${sanitizeHTML(transaction.tiers_name || '-')}</td>
+            <td class="px-4 py-2 text-right ${sanitizeHTML(getAmountClass(transaction.type))}">
+                ${sanitizeHTML(formatCurrency(transaction.amount))}
             </td>
         </tr>
     `).join('');
@@ -498,21 +514,21 @@ function updateTransactionsTable(transactions) {
     
     tbody.innerHTML = transactions.map(transaction => `
         <tr>
-            <td class="px-4 py-3">${formatDate(transaction.date)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(formatDate(transaction.date))}</td>
             <td class="px-4 py-3">
-                <span class="px-2 py-1 rounded text-xs ${getTypeClass(transaction.type)}">
-                    ${getTypeLabel(transaction.type)}
+                <span class="px-2 py-1 rounded text-xs ${sanitizeHTML(getTypeClass(transaction.type))}">
+                    ${sanitizeHTML(getTypeLabel(transaction.type))}
                 </span>
             </td>
-            <td class="px-4 py-3">${transaction.description}</td>
-            <td class="px-4 py-3">${transaction.account_name || 'N/A'}</td>
-            <td class="px-4 py-3">${transaction.tiers_name || '-'}</td>
-            <td class="px-4 py-3">${transaction.category_name || '-'}</td>
-            <td class="px-4 py-3 text-right ${getAmountClass(transaction.type)}">
-                ${formatCurrency(transaction.amount)}
+            <td class="px-4 py-3">${sanitizeHTML(transaction.description)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(transaction.account_name || 'N/A')}</td>
+            <td class="px-4 py-3">${sanitizeHTML(transaction.tiers_name || '-')}</td>
+            <td class="px-4 py-3">${sanitizeHTML(transaction.category_name || '-')}</td>
+            <td class="px-4 py-3 text-right ${sanitizeHTML(getAmountClass(transaction.type))}">
+                ${sanitizeHTML(formatCurrency(transaction.amount))}
             </td>
             <td class="px-4 py-3 text-right">
-                ${transaction.balance_after ? formatCurrency(transaction.balance_after) : '-'}
+                ${transaction.balance_after ? sanitizeHTML(formatCurrency(transaction.balance_after)) : '-'}
             </td>
             <td class="px-4 py-3 text-center no-print">
                 <button onclick="deleteTransaction('${transaction.id}')" class="text-red-600 hover:text-red-800">
@@ -714,12 +730,12 @@ function updateTiersTable(tableId, data) {
     
     tbody.innerHTML = data.map(tiers => `
         <tr>
-            <td class="px-4 py-3">${tiers.code || '-'}</td>
-            <td class="px-4 py-3">${tiers.raison_sociale}</td>
-            <td class="px-4 py-3">${tiers.contact || '-'}</td>
-            <td class="px-4 py-3">${tiers.telephone || '-'}</td>
-            <td class="px-4 py-3">${tiers.email || '-'}</td>
-            <td class="px-4 py-3 text-right">${formatCurrency(tiers.solde || 0)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(tiers.code || '-')}</td>
+            <td class="px-4 py-3">${sanitizeHTML(tiers.raison_sociale)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(tiers.contact || '-')}</td>
+            <td class="px-4 py-3">${sanitizeHTML(tiers.telephone || '-')}</td>
+            <td class="px-4 py-3">${sanitizeHTML(tiers.email || '-')}</td>
+            <td class="px-4 py-3 text-right">${sanitizeHTML(formatCurrency(tiers.solde || 0))}</td>
             <td class="px-4 py-3 text-center no-print">
                 <button onclick="editTiers('${tiers.id}')" class="text-blue-600 hover:text-blue-800 mr-2">
                     <i class="fas fa-edit"></i>
@@ -873,7 +889,7 @@ function updateCompteCards(containerId, comptes) {
     container.innerHTML = comptes.map(compte => `
         <div class="bg-white p-6 rounded-lg shadow">
             <div class="flex items-center justify-between mb-4">
-                <h4 class="text-lg font-semibold">${compte.name}</h4>
+                <h4 class="text-lg font-semibold">${sanitizeHTML(compte.name)}</h4>
                 <div class="flex gap-2">
                     <button onclick="editAccount('${compte.id}')" class="text-blue-600 hover:text-blue-800">
                         <i class="fas fa-edit"></i>
@@ -884,13 +900,13 @@ function updateCompteCards(containerId, comptes) {
                 </div>
             </div>
             <div class="space-y-2">
-                ${compte.bank ? `<p class="text-sm text-gray-600"><strong>Banque:</strong> ${compte.bank}</p>` : ''}
+                ${compte.bank ? `<p class="text-sm text-gray-600"><strong>Banque:</strong> ${sanitizeHTML(compte.bank)}</p>` : ''}
                 <p class="text-sm text-gray-600"><strong>Solde:</strong> 
                     <span class="font-semibold ${parseFloat(compte.balance) >= 0 ? 'text-green-600' : 'text-red-600'}">
-                        ${formatCurrency(compte.balance)}
+                        ${sanitizeHTML(formatCurrency(compte.balance))}
                     </span>
                 </p>
-                ${compte.description ? `<p class="text-sm text-gray-600">${compte.description}</p>` : ''}
+                ${compte.description ? `<p class="text-sm text-gray-600">${sanitizeHTML(compte.description)}</p>` : ''}
             </div>
         </div>
     `).join('');
@@ -912,19 +928,19 @@ async function updateCompteTransactions(tableId, type) {
         
         tbody.innerHTML = transactions.slice(0, 20).map(transaction => `
             <tr>
-                <td class="px-4 py-3">${formatDate(transaction.date)}</td>
-                <td class="px-4 py-3">${transaction.account_name}</td>
-                <td class="px-4 py-3">${transaction.description}</td>
+                <td class="px-4 py-3">${sanitizeHTML(formatDate(transaction.date))}</td>
+                <td class="px-4 py-3">${sanitizeHTML(transaction.account_name)}</td>
+                <td class="px-4 py-3">${sanitizeHTML(transaction.description)}</td>
                 <td class="px-4 py-3">
-                    <span class="px-2 py-1 rounded text-xs ${getTypeClass(transaction.type)}">
-                        ${getTypeLabel(transaction.type)}
+                    <span class="px-2 py-1 rounded text-xs ${sanitizeHTML(getTypeClass(transaction.type))}">
+                        ${sanitizeHTML(getTypeLabel(transaction.type))}
                     </span>
                 </td>
-                <td class="px-4 py-3 text-right ${getAmountClass(transaction.type)}">
-                    ${formatCurrency(transaction.amount)}
+                <td class="px-4 py-3 text-right ${sanitizeHTML(getAmountClass(transaction.type))}">
+                    ${sanitizeHTML(formatCurrency(transaction.amount))}
                 </td>
                 <td class="px-4 py-3 text-right">
-                    ${formatCurrency(transaction.balance_after || 0)}
+                    ${sanitizeHTML(formatCurrency(transaction.balance_after || 0))}
                 </td>
             </tr>
         `).join('');
@@ -1141,16 +1157,16 @@ function updateReportTable(transactions) {
     
     tbody.innerHTML = transactions.map(transaction => `
         <tr>
-            <td class="px-4 py-3">${formatDate(transaction.date)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(formatDate(transaction.date))}</td>
             <td class="px-4 py-3">
-                <span class="px-2 py-1 rounded text-xs ${getTypeClass(transaction.type)}">
-                    ${getTypeLabel(transaction.type)}
+                <span class="px-2 py-1 rounded text-xs ${sanitizeHTML(getTypeClass(transaction.type))}">
+                    ${sanitizeHTML(getTypeLabel(transaction.type))}
                 </span>
             </td>
-            <td class="px-4 py-3">${transaction.description}</td>
-            <td class="px-4 py-3">${transaction.account_name || 'N/A'}</td>
-            <td class="px-4 py-3 text-right ${getAmountClass(transaction.type)}">
-                ${formatCurrency(transaction.amount)}
+            <td class="px-4 py-3">${sanitizeHTML(transaction.description)}</td>
+            <td class="px-4 py-3">${sanitizeHTML(transaction.account_name || 'N/A')}</td>
+            <td class="px-4 py-3 text-right ${sanitizeHTML(getAmountClass(transaction.type))}">
+                ${sanitizeHTML(formatCurrency(transaction.amount))}
             </td>
         </tr>
     `).join('');
@@ -1176,7 +1192,7 @@ function updateCategoriesList() {
     
     container.innerHTML = appData.categories.map(category => `
         <div class="flex items-center justify-between p-2 bg-gray-50 rounded">
-            <span>${category.name}</span>
+            <span>${sanitizeHTML(category.name)}</span>
             <button onclick="deleteCategory(${category.id})" class="text-red-600 hover:text-red-800">
                 <i class="fas fa-trash"></i>
             </button>

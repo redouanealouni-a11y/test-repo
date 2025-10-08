@@ -1,4 +1,5 @@
 <?php
+
 /**
  * API REST - Gestion des tiers (clients et fournisseurs)
  * Gestion de Caisse Régie - Version 2.0.0
@@ -25,39 +26,39 @@ try {
     // Charger la configuration et les classes
     require_once __DIR__ . '/../config/database.php';
     require_once __DIR__ . '/../classes/Tiers.php';
-    
+
     $tiers = new Tiers();
     $method = $_SERVER['REQUEST_METHOD'];
-    
+
     // Récupérer les paramètres GET
     $params = $_GET;
-    
+
     // Récupérer les données POST/PUT
     $input = file_get_contents('php://input');
     $data = json_decode($input, true) ?? [];
-    
+
     // Router selon la méthode HTTP
     switch ($method) {
         case 'GET':
             handleGet($tiers, $params);
             break;
-            
+
         case 'POST':
             handlePost($tiers, $data);
             break;
-            
+
         case 'PUT':
             handlePut($tiers, $data, $params);
             break;
-            
+
         case 'DELETE':
             handleDelete($tiers, $params);
             break;
-            
+
         default:
             jsonError('Méthode HTTP non supportée', 405);
     }
-    
+
 } catch (Exception $e) {
     error_log("Erreur API tiers: " . $e->getMessage());
     jsonError('Erreur serveur: ' . $e->getMessage(), 500);
@@ -66,7 +67,8 @@ try {
 /**
  * Gérer les requêtes GET
  */
-function handleGet($tiers, $params) {
+function handleGet($tiers, $params)
+{
     // GET /api/tiers.php?id=123 - Obtenir un tiers
     if (isset($params['id'])) {
         try {
@@ -77,7 +79,7 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php?code=ABC123 - Obtenir un tiers par code
     if (isset($params['code'])) {
         try {
@@ -88,14 +90,14 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php?action=search - Recherche de tiers
     if (isset($params['action']) && $params['action'] === 'search') {
         try {
             $terme = $params['q'] ?? $params['search'] ?? '';
             $type = $params['type'] ?? null;
             $limite = (int)($params['limit'] ?? 20);
-            
+
             $result = $tiers->search($terme, $type, $limite);
             jsonSuccess($result);
         } catch (Exception $e) {
@@ -103,7 +105,7 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php?id=123&action=historique - Historique d'un tiers
     if (isset($params['id']) && isset($params['action']) && $params['action'] === 'historique') {
         try {
@@ -115,7 +117,7 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php?id=123&action=stats - Statistiques d'un tiers
     if (isset($params['id']) && isset($params['action']) && $params['action'] === 'stats') {
         try {
@@ -127,7 +129,7 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php?action=resume - Résumé de tous les tiers
     if (isset($params['action']) && $params['action'] === 'resume') {
         try {
@@ -138,17 +140,17 @@ function handleGet($tiers, $params) {
         }
         return;
     }
-    
+
     // GET /api/tiers.php - Liste des tiers
     try {
         $filters = [
             'type' => $params['type'] ?? null,
             'search' => $params['search'] ?? null
         ];
-        
+
         $result = $tiers->getList($filters);
         jsonSuccess($result);
-        
+
     } catch (Exception $e) {
         jsonError($e->getMessage(), 400);
     }
@@ -157,7 +159,8 @@ function handleGet($tiers, $params) {
 /**
  * Gérer les requêtes POST
  */
-function handlePost($tiers, $data) {
+function handlePost($tiers, $data)
+{
     // POST /api/tiers.php - Créer un nouveau tiers
     try {
         $result = $tiers->create($data);
@@ -170,13 +173,14 @@ function handlePost($tiers, $data) {
 /**
  * Gérer les requêtes PUT
  */
-function handlePut($tiers, $data, $params) {
+function handlePut($tiers, $data, $params)
+{
     // PUT /api/tiers.php?id=123 - Mettre à jour un tiers
     if (!isset($params['id'])) {
         jsonError('ID de tiers requis', 400);
         return;
     }
-    
+
     try {
         $result = $tiers->update($params['id'], $data);
         jsonSuccess($result, 'Tiers mis à jour avec succès');
@@ -188,13 +192,14 @@ function handlePut($tiers, $data, $params) {
 /**
  * Gérer les requêtes DELETE
  */
-function handleDelete($tiers, $params) {
+function handleDelete($tiers, $params)
+{
     // DELETE /api/tiers.php?id=123 - Supprimer un tiers
     if (!isset($params['id'])) {
         jsonError('ID de tiers requis', 400);
         return;
     }
-    
+
     try {
         $result = $tiers->delete($params['id']);
         jsonSuccess($result);
@@ -202,5 +207,3 @@ function handleDelete($tiers, $params) {
         jsonError($e->getMessage(), 400);
     }
 }
-
-?>

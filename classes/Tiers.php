@@ -1,353 +1,315 @@
 <?php
+
 require_once __DIR__ . '/../config/database.php';
 
 /**
- * Classe Tiers pour la gestion des clients et fournisseurs
+ * Manages third-parties (Tiers), such as clients and suppliers.
+ * Provides methods for creating, retrieving, updating, and deleting third-parties,
+ * as well as fetching related statistics and transaction history.
  */
-class Tiers {
+class Tiers
+{
+    /**
+     * @var Database The database connection instance.
+     */
     private $db;
-    
-    public function __construct() {
+
+    /**
+     * Tiers constructor.
+     * Initializes the database connection.
+     */
+    public function __construct()
+    {
         $this->db = Database::getInstance();
     }
-    
+
     /**
-     * Créer un nouveau tiers
+     * Creates a new third-party.
+     *
+     * @param array $data The data for the new third-party.
+     * @return mixed The newly created third-party object.
+     * @throws Exception if required fields are missing or data is invalid.
      */
-    public function create($data) {
-        // Validation des données requises
-        $required = ['type', 'raison_sociale'];
-        $errors = validateRequired($data, $required);
-        
+    public function create($data)
+    {
+        $errors = validateRequired($data, ['type', 'raison_sociale']);
         if (!empty($errors)) {
             throw new Exception(implode(', ', $errors));
         }
-        
-        // Validation du type
+
         if (!in_array($data['type'], ['client', 'fournisseur'])) {
             throw new Exception("Type de tiers invalide. Doit être 'client' ou 'fournisseur'");
         }
-        
-        // Validation de l'email si fourni
-        if (!empty($data['email'])) {
-            $emailError = validateEmail($data['email']);
-            if ($emailError) {
-                throw new Exception($emailError);
-            }
+
+        if (!empty($data['email']) && ($emailError = validateEmail($data['email']))) {
+            throw new Exception($emailError);
         }
-        
-        // Génération automatique du code si non fourni
+
         if (empty($data['code'])) {
             $data['code'] = $this->generateCode($data['type'], $data['raison_sociale']);
         }
-        
+
         try {
             $sql = "
-                INSERT INTO tiers (
-                    id, code, type, raison_sociale, contact, telephone, 
-                    email, siret, adresse, notes, solde
-                ) VALUES (
-                    uuid_generate_v4(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-                ) RETURNING *
-            ";
-            
+                INSERT INTO tiers (id, code, type, raison_sociale, contact, telephone, email, siret, adresse, notes, solde)
+                VALUES (uuid_generate_v4(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING *";
+
             $params = [
-                $data['code'],
-                $data['type'],
-                $data['raison_sociale'],
-                $data['contact'] ?? '',
-                $data['telephone'] ?? '',
-                $data['email'] ?? '',
-                $data['siret'] ?? '',
-                $data['adresse'] ?? '',
-                $data['notes'] ?? '',
+                $data['code'], $data['type'], $data['raison_sociale'],
+                $data['contact'] ?? '', $data['telephone'] ?? '', $data['email'] ?? '',
+                $data['siret'] ?? '', $data['adresse'] ?? '', $data['notes'] ?? '',
                 $data['solde'] ?? 0
             ];
-            
+
             return $this->db->fetchOne($sql, $params);
-            
         } catch (Exception $e) {
-            if (strpos($e->getMessage(), 'duplicate key') !== false) {
-                if (strpos($e->getMessage(), 'code') !== false) {
-                    throw new Exception("Un tiers avec ce code existe déjà");
-                }
-                throw new Exception("Un tiers avec ces informations existe déjà");
+            if (strpos($e->getMessage(), 'tiers_code_key') !== false) {
+                throw new Exception("Un tiers avec ce code existe déjà");
             }
             throw $e;
         }
     }
-    
+
     /**
-     * Mettre à jour un tiers
+     * Updates an existing third-party.
+     *
+     * @param string $id The UUID of the third-party to update.
+     * @param array $data The new data for the third-party.
+     * @return mixed The updated third-party object.
+     * @throws Exception if the third-party is not found or data is invalid.
      */
-    public function update($id, $data) {
-        $tiers = $this->getById($id);
-        if (!$tiers) {
+    public function update($id, $data)
+    {
+        if (!$this->getById($id)) {
             throw new Exception("Tiers non trouvé");
         }
-        
-        // Validation de l'email si fourni
-        if (!empty($data['email'])) {
-            $emailError = validateEmail($data['email']);
-            if ($emailError) {
-                throw new Exception($emailError);
-            }
+
+        if (!empty($data['email']) && ($emailError = validateEmail($data['email']))) {
+            throw new Exception($emailError);
         }
-        
+
         $updates = [];
         $params = [];
-        
         $fields = ['code', 'raison_sociale', 'contact', 'telephone', 'email', 'siret', 'adresse', 'notes'];
-        
+
         foreach ($fields as $field) {
             if (isset($data[$field])) {
                 $updates[] = "$field = ?";
                 $params[] = $data[$field];
             }
         }
-        
         if (isset($data['solde']) && is_numeric($data['solde'])) {
             $updates[] = "solde = ?";
             $params[] = $data['solde'];
         }
-        
+
         if (empty($updates)) {
-            throw new Exception("Aucune donnée à mettre à jour");
+            return $this->getById($id);
         }
-        
-        $updates[] = "updated_at = CURRENT_TIMESTAMP";
+
         $params[] = $id;
-        
+        $sql = "UPDATE tiers SET " . implode(', ', $updates) . " WHERE id = ? RETURNING *";
+
         try {
-            $sql = "UPDATE tiers SET " . implode(', ', $updates) . " WHERE id = ? RETURNING *";
             return $this->db->fetchOne($sql, $params);
-            
         } catch (Exception $e) {
-            if (strpos($e->getMessage(), 'duplicate key') !== false) {
+            if (strpos($e->getMessage(), 'tiers_code_key') !== false) {
                 throw new Exception("Un tiers avec ce code existe déjà");
             }
             throw $e;
         }
     }
-    
+
     /**
-     * Récupérer tous les tiers
+     * Retrieves all active third-parties, optionally filtered by type.
+     *
+     * @param string|null $type The type to filter by ('client' or 'fournisseur').
+     * @return array An array of third-party objects.
      */
-    public function getAll($type = null) {
+    public function getAll($type = null)
+    {
         $sql = "SELECT * FROM tiers WHERE is_active = TRUE";
         $params = [];
-        
         if ($type) {
             $sql .= " AND type = ?";
             $params[] = $type;
         }
-        
         $sql .= " ORDER BY raison_sociale ASC";
-        
         return $this->db->fetchAll($sql, $params);
     }
-    
+
     /**
-     * Récupérer un tiers par ID
+     * Retrieves a single active third-party by its UUID.
+     *
+     * @param string $id The UUID of the third-party.
+     * @return mixed The third-party object if found, otherwise false.
      */
-    public function getById($id) {
-        return $this->db->fetchOne(
-            "SELECT * FROM tiers WHERE id = ? AND is_active = TRUE",
-            [$id]
-        );
+    public function getById($id)
+    {
+        return $this->db->fetchOne("SELECT * FROM tiers WHERE id = ? AND is_active = TRUE", [$id]);
     }
-    
+
     /**
-     * Récupérer un tiers par code
+     * Retrieves a single active third-party by its code.
+     *
+     * @param string $code The code of the third-party.
+     * @return mixed The third-party object if found, otherwise false.
      */
-    public function getByCode($code) {
-        return $this->db->fetchOne(
-            "SELECT * FROM tiers WHERE code = ? AND is_active = TRUE",
-            [$code]
-        );
+    public function getByCode($code)
+    {
+        return $this->db->fetchOne("SELECT * FROM tiers WHERE code = ? AND is_active = TRUE", [$code]);
     }
-    
+
     /**
-     * Supprimer un tiers (soft delete)
+     * Deletes a third-party (soft delete).
+     *
+     * @param string $id The UUID of the third-party to delete.
+     * @return int The number of affected rows.
+     * @throws Exception if the third-party has associated transactions.
      */
-    public function delete($id) {
-        $tiers = $this->getById($id);
-        if (!$tiers) {
-            throw new Exception("Tiers non trouvé");
-        }
-        
-        // Vérifier qu'il n'y a pas de transactions liées
-        $transactions = $this->db->fetchOne(
-            "SELECT COUNT(*) as count FROM transactions WHERE tiers_id = ?",
-            [$id]
-        );
-        
-        if ($transactions['count'] > 0) {
+    public function delete($id)
+    {
+        if (!$this->canDelete($id)) {
             throw new Exception("Impossible de supprimer un tiers qui a des transactions associées");
         }
-        
-        return $this->db->execute(
-            "UPDATE tiers SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            [$id]
-        );
+        return $this->db->execute("UPDATE tiers SET is_active = FALSE WHERE id = ?", [$id]);
     }
-    
+
     /**
-     * Rechercher des tiers
+     * Searches for active third-parties by a query string.
+     *
+     * @param string $query The search query.
+     * @param string|null $type The type to filter by.
+     * @return array An array of matching third-party objects.
      */
-    public function search($query, $type = null) {
-        $sql = "
-            SELECT * FROM tiers 
-            WHERE is_active = TRUE 
-            AND (
-                raison_sociale ILIKE ? OR 
-                code ILIKE ? OR 
-                contact ILIKE ? OR 
-                email ILIKE ? OR 
-                telephone ILIKE ?
-            )
-        ";
-        
-        $searchTerm = '%' . $query . '%';
-        $params = [$searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm];
-        
+    public function search($query, $type = null)
+    {
+        $sql = "SELECT * FROM tiers WHERE is_active = TRUE AND (raison_sociale ILIKE ? OR code ILIKE ?)";
+        $params = ['%' . $query . '%', '%' . $query . '%'];
         if ($type) {
             $sql .= " AND type = ?";
             $params[] = $type;
         }
-        
         $sql .= " ORDER BY raison_sociale ASC";
-        
         return $this->db->fetchAll($sql, $params);
     }
-    
+
     /**
-     * Récupérer l'historique des transactions d'un tiers
+     * Retrieves the transaction history for a specific third-party.
+     *
+     * @param string $id The UUID of the third-party.
+     * @param int $limit The maximum number of transactions to retrieve.
+     * @return array An array of transaction objects.
      */
-    public function getTransactionHistory($id, $limit = 50) {
-        return $this->db->fetchAll(
-            "SELECT * FROM v_transactions_details WHERE tiers_id = ? ORDER BY date DESC, created_at DESC LIMIT ?",
-            [$id, $limit]
-        );
+    public function getTransactionHistory($id, $limit = 50)
+    {
+        return $this->db->fetchAll("SELECT * FROM v_transactions_details WHERE tiers_id = ? ORDER BY date DESC, created_at DESC LIMIT ?", [$id, $limit]);
     }
-    
+
     /**
-     * Mettre à jour le solde d'un tiers
+     * Updates the balance for a specific third-party.
+     *
+     * @param string $id The UUID of the third-party.
+     * @param float $amount The amount to add or subtract.
+     * @param string $operation The operation ('add' or 'subtract').
+     * @return int The number of affected rows.
+     * @throws Exception if the third-party is not found or data is invalid.
      */
-    public function updateSolde($id, $amount, $operation = 'add') {
+    public function updateSolde($id, $amount, $operation = 'add')
+    {
         $tiers = $this->getById($id);
         if (!$tiers) {
             throw new Exception("Tiers non trouvé");
         }
-        
         if (!is_numeric($amount)) {
             throw new Exception("Le montant doit être numérique");
         }
-        
-        $newSolde = $operation === 'add' 
-            ? $tiers['solde'] + $amount 
-            : $tiers['solde'] - $amount;
-        
-        return $this->db->execute(
-            "UPDATE tiers SET solde = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            [$newSolde, $id]
-        );
+        $newSolde = ($operation === 'add') ? $tiers['solde'] + $amount : $tiers['solde'] - $amount;
+        return $this->db->execute("UPDATE tiers SET solde = ? WHERE id = ?", [$newSolde, $id]);
     }
-    
+
     /**
-     * Récupérer les statistiques d'un tiers
+     * Gets statistics for a specific third-party.
+     *
+     * @param string $id The UUID of the third-party.
+     * @return array An array containing third-party data and transaction stats.
+     * @throws Exception if the third-party is not found.
      */
-    public function getStats($id) {
+    public function getStats($id)
+    {
         $tiers = $this->getById($id);
         if (!$tiers) {
             throw new Exception("Tiers non trouvé");
         }
-        
         $stats = $this->db->fetchOne("
-            SELECT 
-                COUNT(*) as total_transactions,
-                COALESCE(SUM(CASE WHEN type = 'recette' THEN amount ELSE 0 END), 0) as total_recettes,
-                COALESCE(SUM(CASE WHEN type = 'depense' THEN amount ELSE 0 END), 0) as total_depenses,
-                MAX(date) as derniere_transaction
-            FROM transactions 
-            WHERE tiers_id = ?
-        ", [$id]);
-        
+            SELECT COUNT(*) as total_transactions,
+                   COALESCE(SUM(CASE WHEN type = 'recette' THEN amount ELSE 0 END), 0) as total_recettes,
+                   COALESCE(SUM(CASE WHEN type = 'depense' THEN amount ELSE 0 END), 0) as total_depenses,
+                   MAX(date) as derniere_transaction
+            FROM transactions WHERE tiers_id = ?", [$id]);
         return array_merge($tiers, $stats);
     }
-    
+
     /**
-     * Récupérer les tiers avec leur nombre de transactions
+     * Retrieves all active third-parties with a count of their transactions.
+     *
+     * @param string|null $type The type to filter by.
+     * @return array An array of third-party objects with transaction counts.
      */
-    public function getAllWithTransactionCount($type = null) {
+    public function getAllWithTransactionCount($type = null)
+    {
         $sql = "
-            SELECT 
-                t.*,
-                COALESCE(tr.transaction_count, 0) as transaction_count,
-                tr.derniere_transaction
+            SELECT t.*, COALESCE(tr.transaction_count, 0) as transaction_count
             FROM tiers t
             LEFT JOIN (
-                SELECT 
-                    tiers_id, 
-                    COUNT(*) as transaction_count,
-                    MAX(date) as derniere_transaction
-                FROM transactions 
-                WHERE tiers_id IS NOT NULL
-                GROUP BY tiers_id
+                SELECT tiers_id, COUNT(*) as transaction_count
+                FROM transactions WHERE tiers_id IS NOT NULL GROUP BY tiers_id
             ) tr ON t.id = tr.tiers_id
-            WHERE t.is_active = TRUE
-        ";
-        
+            WHERE t.is_active = TRUE";
         $params = [];
-        
         if ($type) {
             $sql .= " AND t.type = ?";
             $params[] = $type;
         }
-        
         $sql .= " ORDER BY t.raison_sociale ASC";
-        
         return $this->db->fetchAll($sql, $params);
     }
-    
+
     /**
-     * Vérifier si un tiers peut être supprimé
+     * Checks if a third-party can be safely deleted.
+     *
+     * @param string $id The UUID of the third-party.
+     * @return bool True if the third-party can be deleted, false otherwise.
      */
-    public function canDelete($id) {
-        $transactions = $this->db->fetchOne(
-            "SELECT COUNT(*) as count FROM transactions WHERE tiers_id = ?",
-            [$id]
-        );
-        
-        return $transactions['count'] == 0;
+    public function canDelete($id)
+    {
+        $count = $this->db->fetchOne("SELECT COUNT(*) as count FROM transactions WHERE tiers_id = ?", [$id]);
+        return $count['count'] == 0;
     }
-    
+
     /**
-     * Générer un code automatique pour un tiers
+     * Generates a unique code for a new third-party.
+     *
+     * @param string $type The type of the third-party ('client' or 'fournisseur').
+     * @param string $raisonSociale The name of the third-party.
+     * @return string The generated unique code.
      */
-    private function generateCode($type, $raisonSociale) {
-        $prefix = $type === 'client' ? 'CLI' : 'FOU';
-        
-        // Prendre les 3 premières lettres de la raison sociale
+    private function generateCode($type, $raisonSociale)
+    {
+        $prefix = ($type === 'client') ? 'CLI' : 'FOU';
         $raisonPart = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $raisonSociale), 0, 3));
-        
-        // Trouver le prochain numéro disponible
-        $existingCodes = $this->db->fetchAll(
-            "SELECT code FROM tiers WHERE code LIKE ? ORDER BY code DESC",
-            [$prefix . $raisonPart . '%']
-        );
-        
+        $baseCode = $prefix . $raisonPart;
+
+        $sql = "SELECT code FROM tiers WHERE code LIKE ? ORDER BY code DESC LIMIT 1";
+        $lastCode = $this->db->fetchOne($sql, [$baseCode . '%']);
+
         $nextNumber = 1;
-        if (!empty($existingCodes)) {
-            foreach ($existingCodes as $existing) {
-                $number = intval(substr($existing['code'], -3));
-                if ($number >= $nextNumber) {
-                    $nextNumber = $number + 1;
-                }
-            }
+        if ($lastCode) {
+            $lastNumber = intval(substr($lastCode['code'], strlen($baseCode)));
+            $nextNumber = $lastNumber + 1;
         }
-        
-        return $prefix . $raisonPart . sprintf('%03d', $nextNumber);
+
+        return $baseCode . sprintf('%03d', $nextNumber);
     }
 }
-?>

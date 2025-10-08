@@ -1,8 +1,9 @@
 <?php
+
 /**
  * Fichier de configuration exemple
  * Application de Gestion de Caisse PHP/PostgreSQL
- * 
+ *
  * Copiez ce fichier en config_local.php et modifiez les paramètres selon votre environnement
  */
 
@@ -55,16 +56,19 @@ define('DB_TIMEOUT', 30);
 // CONFIGURATION DES SESSIONS
 // ================================================================
 
-// Durée de vie des sessions (en secondes) - 24 heures par défaut
-ini_set('session.cookie_lifetime', 86400);
+// Configuration des sessions uniquement en contexte web
+if (php_sapi_name() !== 'cli') {
+    // Durée de vie des sessions (en secondes) - 24 heures par défaut
+    ini_set('session.cookie_lifetime', 86400);
 
-// Nom du cookie de session
-ini_set('session.name', 'CAISSE_REGIE_SESSION');
+    // Nom du cookie de session
+    ini_set('session.name', 'CAISSE_REGIE_SESSION');
 
-// Sécurité des cookies
-ini_set('session.cookie_secure', 0);  // Mettre à 1 en HTTPS
-ini_set('session.cookie_httponly', 1);
-ini_set('session.use_strict_mode', 1);
+    // Sécurité des cookies
+    ini_set('session.cookie_secure', 0);  // Mettre à 1 en HTTPS
+    ini_set('session.cookie_httponly', 1);
+    ini_set('session.use_strict_mode', 1);
+}
 
 // ================================================================
 // CONFIGURATION DES ERREURS
@@ -100,6 +104,9 @@ setlocale(LC_MONETARY, 'fr_FR.UTF-8', 'fr_FR', 'french');
 
 // Clé secrète pour le chiffrement (CHANGEZ CETTE VALEUR !)
 define('APP_SECRET_KEY', 'changez_cette_cle_secrete_' . md5(__DIR__));
+
+// Origine autorisée pour les requêtes CORS (à changer en production)
+define('ALLOWED_ORIGIN', '*');
 
 // Durée maximum d'exécution des scripts (en secondes)
 set_time_limit(120);
@@ -184,8 +191,9 @@ foreach ($requiredDirs as $dir) {
     }
 }
 
-// Démarrer la session
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+// Démarrer la session uniquement en contexte web
+if (php_sapi_name() !== 'cli') {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
 }
-?>

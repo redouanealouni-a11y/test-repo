@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Vérification des prérequis système
  * Gestion de Caisse Régie - Version 2.0.0
@@ -103,11 +104,11 @@ $phpSettings = [
 foreach ($phpSettings as $setting => $limits) {
     echo sprintf("  %-30s: ", $setting);
     $currentValue = ini_get($setting);
-    
+
     if ($setting === 'memory_limit' || $setting === 'post_max_size' || $setting === 'upload_max_filesize') {
         $currentBytes = return_bytes($currentValue);
         $minBytes = return_bytes($limits['minimum']);
-        
+
         if ($currentBytes >= $minBytes || $currentValue === '-1') {
             echo COLOR_GREEN . "✓ " . $currentValue . COLOR_RESET . "\n";
         } else {
@@ -147,20 +148,20 @@ try {
         $testPort = '5432';
         $testUser = 'postgres';
         $testPass = 'admin'; // Mot de passe de votre configuration
-        
+
         $dsn = "pgsql:host={$testHost};port={$testPort}";
         $pdo = new PDO($dsn, $testUser, $testPass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_TIMEOUT => 5
         ]);
-        
+
         $result = $pdo->query("SELECT version()");
         $versionRow = $result->fetch(PDO::FETCH_ASSOC);
         $pgVersion = $versionRow['version'];
-        
+
         echo COLOR_GREEN . "✓ Accessible" . COLOR_RESET . "\n";
         $pgTestPassed = true;
-        
+
     } else {
         throw new Exception("Extension pdo_pgsql non disponible");
     }
@@ -175,14 +176,14 @@ if ($pgTestPassed) {
     // Extraire la version numérique
     preg_match('/PostgreSQL (\d+\.\d+)/', $pgVersion, $matches);
     $version = isset($matches[1]) ? $matches[1] : 'Inconnue';
-    
+
     if (version_compare($version, '12.0', '>=')) {
         echo COLOR_GREEN . "✓ " . $version . COLOR_RESET . "\n";
     } else {
         echo COLOR_YELLOW . "⚠ " . $version . " (recommandé: 12.0+)" . COLOR_RESET . "\n";
         $warnings[] = "Version PostgreSQL ancienne: " . $version . " (recommandé: 12.0+)";
     }
-    
+
     // Test de création de base de données
     echo sprintf("%-35s: ", "Permissions PostgreSQL");
     try {
@@ -216,7 +217,7 @@ $writableDirectories = [
 echo sprintf("%-35s:\n", "Permissions d'écriture");
 foreach ($writableDirectories as $name => $path) {
     echo sprintf("  %-30s: ", "Dossier $name");
-    
+
     if (!is_dir($path)) {
         // Tenter de créer le dossier
         if (@mkdir($path, 0755, true)) {
@@ -328,7 +329,7 @@ echo "================================================================\n" . COLO
 if ($allOk) {
     echo COLOR_GREEN . "\n✓ TOUS LES PREREQUIS SONT SATISFAITS !\n" . COLOR_RESET;
     echo "\nVous pouvez procéder à l'installation de l'application.\n";
-    
+
     if (!empty($warnings)) {
         echo COLOR_YELLOW . "\n⚠ AVERTISSEMENTS:\n" . COLOR_RESET;
         foreach ($warnings as $warning) {
@@ -336,27 +337,27 @@ if ($allOk) {
         }
         echo "\nCes avertissements n'empêchent pas l'installation mais peuvent affecter les performances.\n";
     }
-    
+
     echo "\nÉtapes suivantes:\n";
     echo "1. Exécutez install/install.bat pour une installation automatique (Windows)\n";
     echo "2. Ou suivez les instructions du fichier INSTALL_GUIDE.md\n";
     echo "3. Configurez config/config_local.php avec vos paramètres\n";
     echo "4. Démarrez l'application avec install/start_server.bat\n";
-    
+
 } else {
     echo COLOR_RED . "\n✗ DES PREREQUIS NE SONT PAS SATISFAITS\n" . COLOR_RESET;
     echo "\nErreurs à corriger:\n";
     foreach ($errors as $error) {
         echo COLOR_RED . "  - " . $error . "\n" . COLOR_RESET;
     }
-    
+
     if (!empty($warnings)) {
         echo COLOR_YELLOW . "\nAvertissements additionnels:\n" . COLOR_RESET;
         foreach ($warnings as $warning) {
             echo "  - " . $warning . "\n";
         }
     }
-    
+
     echo "\nVeuillez corriger ces problèmes avant de procéder à l'installation.\n";
     echo "Consultez le fichier INSTALL_GUIDE.md pour plus d'informations.\n";
 }
@@ -378,34 +379,36 @@ exit($allOk ? 0 : 1);
 /**
  * Convertir une taille en octets
  */
-function return_bytes($val) {
+function return_bytes($val)
+{
     $val = trim($val);
-    $last = strtolower($val[strlen($val)-1]);
+    $last = strtolower($val[strlen($val) - 1]);
     $val = (int) $val;
-    
-    switch($last) {
+
+    switch ($last) {
         case 'g':
             $val *= 1024;
+            // no break
         case 'm':
             $val *= 1024;
+            // no break
         case 'k':
             $val *= 1024;
     }
-    
+
     return $val;
 }
 
 /**
  * Formater une taille en octets
  */
-function formatBytes($size, $precision = 2) {
+function formatBytes($size, $precision = 2)
+{
     $units = array('B', 'KB', 'MB', 'GB', 'TB');
-    
+
     for ($i = 0; $size > 1024 && $i < count($units) - 1; $i++) {
         $size /= 1024;
     }
-    
+
     return round($size, $precision) . ' ' . $units[$i];
 }
-
-?>

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * API REST - Gestion des paramètres et sauvegarde
  * Gestion de Caisse Régie - Version 2.0.0
@@ -24,35 +25,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 try {
     // Charger la configuration
     require_once __DIR__ . '/../config/database.php';
-    
+
     $db = getDatabase();
     $method = $_SERVER['REQUEST_METHOD'];
-    
+
     // Récupérer les paramètres GET
     $params = $_GET;
-    
+
     // Récupérer les données POST/PUT
     $input = file_get_contents('php://input');
     $data = json_decode($input, true) ?? [];
-    
+
     // Router selon la méthode HTTP et l'action
     switch ($method) {
         case 'GET':
             handleGet($db, $params);
             break;
-            
+
         case 'POST':
             handlePost($db, $data, $params);
             break;
-            
+
         case 'PUT':
             handlePut($db, $data);
             break;
-            
+
         default:
             jsonError('Méthode HTTP non supportée', 405);
     }
-    
+
 } catch (Exception $e) {
     error_log("Erreur API settings: " . $e->getMessage());
     jsonError('Erreur serveur: ' . $e->getMessage(), 500);
@@ -61,16 +62,17 @@ try {
 /**
  * Gérer les requêtes GET
  */
-function handleGet($db, $params) {
+function handleGet($db, $params)
+{
     // GET /api/settings.php?action=export - Exporter toutes les données
     if (isset($params['action']) && $params['action'] === 'export') {
         try {
             $export = exportAllData($db);
-            
+
             // Headers pour téléchargement
             header('Content-Disposition: attachment; filename="caisse_regie_backup_' . date('Y-m-d_H-i-s') . '.json"');
             header('Content-Type: application/octet-stream');
-            
+
             echo json_encode($export, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
             exit;
         } catch (Exception $e) {
@@ -78,7 +80,7 @@ function handleGet($db, $params) {
         }
         return;
     }
-    
+
     // GET /api/settings.php?action=info - Informations système
     if (isset($params['action']) && $params['action'] === 'info') {
         try {
@@ -89,36 +91,36 @@ function handleGet($db, $params) {
         }
         return;
     }
-    
+
     // GET /api/settings.php?cle=param - Obtenir un paramètre spécifique
     if (isset($params['cle'])) {
         try {
             $setting = $db->queryOne("SELECT * FROM settings WHERE cle = ?", [$params['cle']]);
-            
+
             if (!$setting) {
                 jsonError('Paramètre non trouvé', 404);
                 return;
             }
-            
+
             jsonSuccess(formatSettingOutput($setting));
         } catch (Exception $e) {
             jsonError($e->getMessage(), 400);
         }
         return;
     }
-    
+
     // GET /api/settings.php - Obtenir tous les paramètres
     try {
         $settings = $db->query("SELECT * FROM settings ORDER BY cle");
-        
+
         // Convertir en objet clé-valeur pour faciliter l'utilisation côté client
         $result = [];
         foreach ($settings as $setting) {
             $result[$setting['cle']] = $setting['valeur'];
         }
-        
+
         jsonSuccess($result);
-        
+
     } catch (Exception $e) {
         jsonError($e->getMessage(), 400);
     }
@@ -127,7 +129,8 @@ function handleGet($db, $params) {
 /**
  * Gérer les requêtes POST
  */
-function handlePost($db, $data, $params) {
+function handlePost($db, $data, $params)
+{
     // POST /api/settings.php?action=import - Importer des données
     if (isset($params['action']) && $params['action'] === 'import') {
         try {
@@ -135,7 +138,7 @@ function handlePost($db, $data, $params) {
                 jsonError('Aucune donnée à importer', 400);
                 return;
             }
-            
+
             $result = importAllData($db, $data);
             jsonSuccess($result, 'Données importées avec succès');
         } catch (Exception $e) {
@@ -143,25 +146,25 @@ function handlePost($db, $data, $params) {
         }
         return;
     }
-    
+
     // POST /api/settings.php - Créer/Mettre à jour un paramètre
     try {
         if (!isset($data['cle']) || !isset($data['valeur'])) {
             jsonError('Clé et valeur requises', 400);
             return;
         }
-        
+
         $validation = validateSettingData($data);
         if (!$validation['valid']) {
             jsonError("Données invalides : " . implode(', ', $validation['errors']), 400);
             return;
         }
-        
+
         $validData = $validation['data'];
-        
+
         // Vérifier si le paramètre existe déjà
         $existing = $db->queryOne("SELECT id FROM settings WHERE cle = ?", [$validData['cle']]);
-        
+
         if ($existing) {
             // Mise à jour
             $sql = "UPDATE settings SET valeur = ?, description = ? WHERE cle = ?";
@@ -173,12 +176,12 @@ function handlePost($db, $data, $params) {
             $params = [$validData['cle'], $validData['valeur'], $validData['description']];
             $db->insert($sql, $params);
         }
-        
+
         // Récupérer le paramètre mis à jour
         $setting = $db->queryOne("SELECT * FROM settings WHERE cle = ?", [$validData['cle']]);
-        
+
         jsonSuccess(formatSettingOutput($setting), 'Paramètre enregistré avec succès');
-        
+
     } catch (Exception $e) {
         jsonError($e->getMessage(), 400);
     }
@@ -187,25 +190,26 @@ function handlePost($db, $data, $params) {
 /**
  * Gérer les requêtes PUT
  */
-function handlePut($db, $data) {
+function handlePut($db, $data)
+{
     // PUT /api/settings.php - Mettre à jour plusieurs paramètres
     try {
         if (empty($data) || !is_array($data)) {
             jsonError('Données de paramètres requises', 400);
             return;
         }
-        
+
         $db->beginTransaction();
-        
+
         $updated = 0;
         foreach ($data as $cle => $valeur) {
             $validation = validateSettingData(['cle' => $cle, 'valeur' => $valeur]);
             if ($validation['valid']) {
                 $validData = $validation['data'];
-                
+
                 // Vérifier si le paramètre existe
                 $existing = $db->queryOne("SELECT id FROM settings WHERE cle = ?", [$cle]);
-                
+
                 if ($existing) {
                     $db->execute("UPDATE settings SET valeur = ? WHERE cle = ?", [$valeur, $cle]);
                 } else {
@@ -214,11 +218,11 @@ function handlePut($db, $data) {
                 $updated++;
             }
         }
-        
+
         $db->commit();
-        
+
         jsonSuccess(['updated' => $updated], "Paramètres mis à jour avec succès");
-        
+
     } catch (Exception $e) {
         $db->rollback();
         jsonError($e->getMessage(), 400);
@@ -228,7 +232,8 @@ function handlePut($db, $data) {
 /**
  * Exporter toutes les données
  */
-function exportAllData($db) {
+function exportAllData($db)
+{
     $export = [
         'metadata' => [
             'version' => '2.0.0',
@@ -241,21 +246,22 @@ function exportAllData($db) {
         'tiers' => $db->query("SELECT * FROM tiers ORDER BY nom"),
         'transactions' => $db->query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
     ];
-    
+
     // Mettre à jour la date de dernière sauvegarde
     $db->execute(
         "INSERT INTO settings (cle, valeur) VALUES ('last_backup', ?) 
          ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur",
         [date('Y-m-d H:i:s')]
     );
-    
+
     return $export;
 }
 
 /**
  * Importer toutes les données
  */
-function importAllData($db, $data) {
+function importAllData($db, $data)
+{
     // Vérifier la structure des données
     $requiredTables = ['settings', 'categories', 'comptes', 'tiers', 'transactions'];
     foreach ($requiredTables as $table) {
@@ -263,9 +269,9 @@ function importAllData($db, $data) {
             throw new Exception("Données manquantes pour la table '$table'");
         }
     }
-    
+
     $db->beginTransaction();
-    
+
     try {
         // Sauvegarder les données existantes au cas où
         $backup = [
@@ -275,24 +281,24 @@ function importAllData($db, $data) {
             'tiers_count' => $db->count('tiers'),
             'transactions_count' => $db->count('transactions')
         ];
-        
+
         // Vider les tables (en respectant les contraintes)
         $db->execute("DELETE FROM transactions");
         $db->execute("DELETE FROM tiers");
         $db->execute("DELETE FROM categories");
         $db->execute("DELETE FROM comptes");
         $db->execute("DELETE FROM settings WHERE cle != 'initialized'");
-        
+
         // Réinitialiser les séquences
         $db->execute("SELECT setval('settings_id_seq', 1)");
         $db->execute("SELECT setval('categories_id_seq', 1)");
         $db->execute("SELECT setval('comptes_id_seq', 1)");
         $db->execute("SELECT setval('tiers_id_seq', 1)");
         $db->execute("SELECT setval('transactions_id_seq', 1)");
-        
+
         // Importer les données
         $imported = [];
-        
+
         // Settings
         foreach ($data['settings'] as $setting) {
             if ($setting['cle'] !== 'initialized') { // Garder le flag d'initialisation
@@ -303,7 +309,7 @@ function importAllData($db, $data) {
             }
         }
         $imported['settings'] = count($data['settings']);
-        
+
         // Categories
         foreach ($data['categories'] as $categorie) {
             $db->insert(
@@ -318,7 +324,7 @@ function importAllData($db, $data) {
             );
         }
         $imported['categories'] = count($data['categories']);
-        
+
         // Comptes
         foreach ($data['comptes'] as $compte) {
             $db->insert(
@@ -335,7 +341,7 @@ function importAllData($db, $data) {
             );
         }
         $imported['comptes'] = count($data['comptes']);
-        
+
         // Tiers
         foreach ($data['tiers'] as $tiers) {
             $db->insert(
@@ -354,7 +360,7 @@ function importAllData($db, $data) {
             );
         }
         $imported['tiers'] = count($data['tiers']);
-        
+
         // Transactions
         foreach ($data['transactions'] as $transaction) {
             $db->insert(
@@ -375,21 +381,21 @@ function importAllData($db, $data) {
             );
         }
         $imported['transactions'] = count($data['transactions']);
-        
+
         // Mettre à jour la date d'import
         $db->insert(
             "INSERT INTO settings (cle, valeur, description) VALUES (?, ?, ?)",
             ['last_import', date('Y-m-d H:i:s'), 'Date du dernier import de données']
         );
-        
+
         $db->commit();
-        
+
         return [
             'imported' => $imported,
             'backup_info' => $backup,
             'message' => 'Import terminé avec succès'
         ];
-        
+
     } catch (Exception $e) {
         $db->rollback();
         throw new Exception("Erreur lors de l'import : " . $e->getMessage());
@@ -399,9 +405,10 @@ function importAllData($db, $data) {
 /**
  * Obtenir les informations système
  */
-function getSystemInfo($db) {
+function getSystemInfo($db)
+{
     $dbInfo = $db->getDatabaseInfo();
-    
+
     return [
         'application' => [
             'name' => APP_NAME,
@@ -435,20 +442,22 @@ function getSystemInfo($db) {
 /**
  * Valider les données d'un paramètre
  */
-function validateSettingData($data) {
+function validateSettingData($data)
+{
     $rules = [
         'cle' => ['required' => true, 'type' => 'string', 'max_length' => 100],
         'valeur' => ['required' => false, 'type' => 'string'],
         'description' => ['required' => false, 'type' => 'string', 'max_length' => 1000]
     ];
-    
+
     return validateInput($data, $rules);
 }
 
 /**
  * Formater les données de sortie d'un paramètre
  */
-function formatSettingOutput($setting) {
+function formatSettingOutput($setting)
+{
     return [
         'id' => (int) $setting['id'],
         'cle' => $setting['cle'],
@@ -458,5 +467,3 @@ function formatSettingOutput($setting) {
         'updated_at' => $setting['updated_at']
     ];
 }
-
-?>

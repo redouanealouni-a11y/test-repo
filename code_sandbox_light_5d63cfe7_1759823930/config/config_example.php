@@ -1,9 +1,10 @@
 <?php
+
 /**
  * Fichier de configuration d'exemple - Gestion de Caisse Régie
- * 
+ *
  * Copiez ce fichier vers config_local.php et modifiez les valeurs selon votre environnement
- * 
+ *
  * IMPORTANT: Ne jamais commiter config_local.php dans le système de contrôle de version !
  */
 
@@ -112,7 +113,7 @@ if (APP_DEBUG) {
     error_reporting(E_ALL);
     ini_set('display_errors', 1);
     ini_set('log_errors', 1);
-    
+
     // Headers CORS pour développement
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
@@ -122,7 +123,7 @@ if (APP_DEBUG) {
     error_reporting(0);
     ini_set('display_errors', 0);
     ini_set('log_errors', 1);
-    
+
     // Headers de sécurité
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
@@ -137,5 +138,3 @@ if (APP_DEBUG) {
 // Ajoutez ici vos propres paramètres de configuration
 // Exemple:
 // define('CUSTOM_PARAMETER', 'valeur');
-
-?>
