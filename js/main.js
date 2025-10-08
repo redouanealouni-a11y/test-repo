@@ -16,7 +16,7 @@ function sanitizeHTML(str) {
 }
 
 // Configuration de l'API
-const API_BASE = '/caisse-regie/api';
+const API_BASE = './api';
 
 // Variables globales
 let currentSection = 'dashboard';
