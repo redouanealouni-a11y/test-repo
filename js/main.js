@@ -311,7 +311,7 @@ async function updateDashboard() {
         let stats = { total_recettes: 0, total_depenses: 0, total_transactions: 0 };
         try {
             const statsResponse = await Promise.race([
-                apiCall('/transactions.php/stats'),
+                apiCall('/transactions.php?action=stats'),
                 new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout stats')), 5000))
             ]);
             

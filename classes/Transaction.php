@@ -247,8 +247,8 @@ class Transaction
 
         try {
             $stats_query = "SELECT COUNT(*) as total_transactions,
-                                   COALESCE(SUM(CASE WHEN type = 'recette' THEN amount ELSE 0 END), 0) as total_recettes,
-                                   COALESCE(SUM(CASE WHEN type = 'depense' THEN amount ELSE 0 END), 0) as total_depenses
+                                   COALESCE(SUM(CASE WHEN type IN ('recette', 'virement_credit') THEN amount ELSE 0 END), 0) as total_recettes,
+                                   COALESCE(SUM(CASE WHEN type IN ('depense', 'virement_debit') THEN amount ELSE 0 END), 0) as total_depenses
                             " . $baseQuery;
 
             $stats = $this->db->fetchOne($stats_query, $params);

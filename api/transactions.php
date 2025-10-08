@@ -18,14 +18,10 @@ try {
     $transactionHandler = new Transaction();
     $method = $_SERVER['REQUEST_METHOD'];
 
-    // Determine the requested path
+    // Determine the requested path, prioritizing a simple `action` parameter for reliability
     $path = $_SERVER['PATH_INFO'] ?? '';
-    if (empty($path)) {
-        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-        $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-        if ($uri && $scriptName) {
-            $path = str_replace($scriptName, '', $uri);
-        }
+    if (empty($path) && !empty($_GET['action'])) {
+        $path = '/' . $_GET['action'];
     }
 
     // Parse input data
