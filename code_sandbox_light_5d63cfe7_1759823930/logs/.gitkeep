@@ -1,0 +1,13 @@
+# Ce fichier maintient le dossier logs dans Git
+# Le dossier logs est nécessaire pour stocker les fichiers de log de l'application
+
+# Les logs qui peuvent être générés:
+# - php_errors.log : Erreurs PHP
+# - application.log : Logs de l'application  
+# - apache_access.log : Logs d'accès Apache (si configuré)
+# - apache_errors.log : Logs d'erreur Apache (si configuré)
+
+# IMPORTANT: Ne jamais commiter les fichiers de log dans Git !
+# Ils contiennent des informations sensibles et peuvent devenir très volumineux.
+
+# Les fichiers de log sont automatiquement ignorés par .gitignore
