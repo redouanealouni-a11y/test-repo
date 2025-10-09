@@ -113,11 +113,17 @@ async function apiCall(endpoint, options = {}) {
             throw new Error(errorData.error || `Erreur HTTP: ${response.status}`);
         }
         
-        const data = await response.json();
-        if (!data.success) {
-            throw new Error(data.error || 'Réponse API non réussie');
+        const text = await response.text();
+        // Handle successful but empty responses (e.g., for DELETE)
+        if (!text) {
+            return { success: true };
         }
-        
+
+        const data = JSON.parse(text);
+        if (data.error === true || data.success === false) {
+            throw new Error(data.message || 'Réponse API non réussie');
+        }
+
         return data;
         
     } catch (error) {
