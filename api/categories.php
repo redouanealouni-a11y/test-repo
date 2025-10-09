@@ -34,9 +34,9 @@ try {
         ]);
     }
 
-    // GET /api/categories/{id} - Récupérer une catégorie par ID
-    elseif ($method === 'GET' && preg_match('/^\/(\d+)$/', $path, $matches)) {
-        $id = $matches[1];
+    // GET /api/categories?id={id} - Récupérer une catégorie par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $category = $db->fetchOne(
             "SELECT * FROM categories WHERE id = ? AND is_active = TRUE",
             [$id]
@@ -90,9 +90,9 @@ try {
         }
     }
 
-    // PUT /api/categories/{id} - Mettre à jour une catégorie
-    elseif ($method === 'PUT' && preg_match('/^\/(\d+)$/', $path, $matches)) {
-        $id = $matches[1];
+    // PUT /api/categories?id={id} - Mettre à jour une catégorie
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -158,9 +158,9 @@ try {
         }
     }
 
-    // DELETE /api/categories/{id} - Supprimer une catégorie
-    elseif ($method === 'DELETE' && preg_match('/^\/(\d+)$/', $path, $matches)) {
-        $id = $matches[1];
+    // DELETE /api/categories?id={id} - Supprimer une catégorie
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier que la catégorie existe
         $category = $db->fetchOne(

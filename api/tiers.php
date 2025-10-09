@@ -79,9 +79,9 @@ try {
         ]);
     }
 
-    // GET /api/tiers/{id} - Récupérer un tiers par ID
-    elseif ($method === 'GET' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // GET /api/tiers?id={id} - Récupérer un tiers par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $tiersData = $tiers->getById($id);
 
         if (!$tiersData) {
@@ -131,42 +131,27 @@ try {
         ], 201);
     }
 
-    // PUT /api/tiers/{id} - Mettre à jour un tiers
-    elseif ($method === 'PUT' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // PUT /api/tiers?id={id} - Mettre à jour un tiers
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
         }
 
-        $updatedTiers = $tiers->update($id, $input);
-
-        jsonResponse([
-            'success' => true,
-            'message' => 'Tiers mis à jour avec succès',
-            'data' => $updatedTiers
-        ]);
-    }
-
-    // PUT /api/tiers/{id}/solde - Mettre à jour le solde d'un tiers
-    elseif ($method === 'PUT' && preg_match('/^\/([^\/]+)\/solde$/', $path, $matches)) {
-        $id = $matches[1];
-
-        if (!isset($input['amount']) || !isset($input['operation'])) {
-            handleError('Montant et opération requis', 400);
+        // Check if this is a solde update
+        if (isset($input['operation']) && isset($input['amount'])) {
+            $tiers->updateSolde($id, $input['amount'], $input['operation']);
+            jsonResponse(['success' => true, 'message' => 'Solde mis à jour avec succès']);
+        } else {
+            $updatedTiers = $tiers->update($id, $input);
+            jsonResponse(['success' => true, 'message' => 'Tiers mis à jour avec succès', 'data' => $updatedTiers]);
         }
-
-        $tiers->updateSolde($id, $input['amount'], $input['operation']);
-
-        jsonResponse([
-            'success' => true,
-            'message' => 'Solde mis à jour avec succès'
-        ]);
     }
 
-    // DELETE /api/tiers/{id} - Supprimer un tiers
-    elseif ($method === 'DELETE' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // DELETE /api/tiers?id={id} - Supprimer un tiers
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier si le tiers peut être supprimé
         if (!$tiers->canDelete($id)) {

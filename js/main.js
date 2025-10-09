@@ -558,7 +558,7 @@ function openTransactionModal() {
 
 async function editTransaction(id) {
     try {
-        const response = await apiCall(`/transactions.php/${id}`);
+        const response = await apiCall(`/transactions.php?id=${id}`);
         const transaction = response.data;
 
         if (!transaction) {
@@ -624,7 +624,7 @@ async function saveTransaction(continueAdding = false) {
         }
 
         const method = editingId ? 'PUT' : 'POST';
-        const url = editingId ? `/transactions.php/${editingId}` : '/transactions.php';
+        const url = editingId ? `/transactions.php?id=${editingId}` : '/transactions.php';
 
         await apiCall(url, {
             method: method,
@@ -658,9 +658,9 @@ async function deleteTransaction(id) {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette transaction ?')) {
         return;
     }
-    
+
     try {
-        await apiCall(`/transactions.php/${id}`, {
+        await apiCall(`/transactions.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -858,7 +858,7 @@ async function saveTiers() {
 
 async function editTiers(id) {
     try {
-        const response = await apiCall(`/tiers.php/${id}`);
+        const response = await apiCall(`/tiers.php?id=${id}`);
         const tiers = response.data;
         
         if (!tiers) {
@@ -897,7 +897,7 @@ async function deleteTiers(id) {
     }
     
     try {
-        await apiCall(`/tiers.php/${id}`, {
+        await apiCall(`/tiers.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -1067,7 +1067,7 @@ async function saveAccount() {
 
 async function editAccount(id) {
     try {
-        const response = await apiCall(`/comptes.php/${id}`);
+        const response = await apiCall(`/comptes.php?id=${id}`);
         const compte = response.data;
         
         if (!compte) {
@@ -1109,7 +1109,7 @@ async function deleteAccount(id) {
     }
     
     try {
-        await apiCall(`/comptes.php/${id}`, {
+        await apiCall(`/comptes.php?id=${id}`, {
             method: 'DELETE'
         });
         

@@ -74,9 +74,9 @@ try {
         jsonResponse(['success' => true, 'message' => 'Transaction supprimée avec succès']);
     }
 
-    // GET /api/transactions/{id}
-    elseif ($method === 'GET' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $transaction = $transactionHandler->getById($id);
         if (!$transaction) {
             handleError('Transaction non trouvée', 404);

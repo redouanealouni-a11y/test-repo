@@ -73,9 +73,9 @@ try {
         ]);
     }
 
-    // GET /api/comptes/{id} - Récupérer un compte par ID
-    elseif ($method === 'GET' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // GET /api/comptes?id={id} - Récupérer un compte par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $compteData = $compte->getById($id);
 
         if (!$compteData) {
@@ -125,9 +125,9 @@ try {
         ], 201);
     }
 
-    // PUT /api/comptes/{id} - Mettre à jour un compte
-    elseif ($method === 'PUT' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // PUT /api/comptes?id={id} - Mettre à jour un compte
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -138,9 +138,9 @@ try {
         jsonResponse(['success' => true, 'message' => 'Compte mis à jour avec succès', 'data' => $updatedCompte]);
     }
 
-    // DELETE /api/comptes/{id} - Supprimer un compte
-    elseif ($method === 'DELETE' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
-        $id = $matches[1];
+    // DELETE /api/comptes?id={id} - Supprimer un compte
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier si le compte peut être supprimé
         if (!$compte->canDelete($id)) {
