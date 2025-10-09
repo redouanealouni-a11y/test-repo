@@ -20,7 +20,7 @@ try {
     $path = $_SERVER['PATH_INFO'] ?? '';
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
 
     // GET /api/tiers - Récupérer tous les tiers
     if ($method === 'GET' && empty($path)) {
@@ -80,18 +80,15 @@ try {
     }
 
     // GET /api/tiers/{id} - Récupérer un tiers par ID
-    elseif ($method === 'GET' && !empty($path) && !strpos($path, '/')) {
-        $id = trim($path, '/');
+    elseif ($method === 'GET' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
         $tiersData = $tiers->getById($id);
 
         if (!$tiersData) {
             handleError('Tiers non trouvé', 404);
         }
 
-        jsonResponse([
-            'success' => true,
-            'data' => $tiersData
-        ]);
+        jsonResponse(['success' => true, 'data' => $tiersData]);
     }
 
     // GET /api/tiers/{id}/stats - Récupérer les statistiques d'un tiers
@@ -135,8 +132,8 @@ try {
     }
 
     // PUT /api/tiers/{id} - Mettre à jour un tiers
-    elseif ($method === 'PUT' && !empty($path) && !strpos($path, '/')) {
-        $id = trim($path, '/');
+    elseif ($method === 'PUT' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -168,8 +165,8 @@ try {
     }
 
     // DELETE /api/tiers/{id} - Supprimer un tiers
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'DELETE' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
 
         // Vérifier si le tiers peut être supprimé
         if (!$tiers->canDelete($id)) {

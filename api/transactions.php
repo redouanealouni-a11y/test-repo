@@ -25,7 +25,7 @@ try {
     }
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
 
     // --- Route based on method and path ---
 
@@ -68,10 +68,27 @@ try {
     }
 
     // DELETE /api/transactions/{id}
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'DELETE' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
         $transactionHandler->delete($id);
         jsonResponse(['success' => true, 'message' => 'Transaction supprimée avec succès']);
+    }
+
+    // GET /api/transactions/{id}
+    elseif ($method === 'GET' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // PUT /api/transactions/{id}
+    elseif ($method === 'PUT' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
+        $updatedTransaction = $transactionHandler->update($id, $input);
+        jsonResponse(['success' => true, 'message' => 'Transaction mise à jour avec succès', 'data' => $updatedTransaction]);
     }
 
     // No route matched

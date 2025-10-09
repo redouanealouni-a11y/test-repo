@@ -357,4 +357,101 @@ class Transaction
         }
         $this->updateAccountBalance($transaction['account_id'], $newBalance);
     }
+
+    /**
+     * Updates an existing transaction and correctly recalculates all subsequent balances.
+     *
+     * @param string $id The UUID of the transaction to update.
+     * @param array  $data The new data for the transaction.
+     * @return mixed The updated transaction object.
+     * @throws Exception if the transaction is not found or data is invalid.
+     */
+    public function update($id, $data)
+    {
+        $this->db->beginTransaction();
+        try {
+            $original = $this->db->fetchOne("SELECT * FROM transactions WHERE id = ?", [$id]);
+            if (!$original) {
+                throw new Exception("Transaction non trouvée.");
+            }
+            if (!empty($original['transfer_ref'])) {
+                throw new Exception("La modification des virements n'est pas autorisée. Veuillez le supprimer et en créer un nouveau.");
+            }
+
+            $oldAccountId = $original['account_id'];
+            $newAccountId = $data['account_id'] ?? $oldAccountId;
+
+            // Step 1: Revert all balances on the old account from the transaction date forward.
+            $this->recalculateBalancesForAccount($oldAccountId, $original['date']);
+
+            // Step 2: If the account has changed, also revert balances on the new account.
+            if ($oldAccountId !== $newAccountId) {
+                $this->recalculateBalancesForAccount($newAccountId, $original['date']);
+            }
+
+            // Step 3: Update the transaction record itself.
+            $updates = [];
+            $params = [];
+            $fields = ['type', 'description', 'amount', 'date', 'account_id', 'tiers_id', 'category_id', 'notes'];
+            foreach ($fields as $field) {
+                if (array_key_exists($field, $data)) {
+                    $updates[] = "$field = ?";
+                    $params[] = $data[$field];
+                }
+            }
+            $params[] = $id;
+            $sql = "UPDATE transactions SET " . implode(', ', $updates) . " WHERE id = ?";
+            $this->db->execute($sql, $params);
+
+            // Step 4: Recalculate all balances from the transaction date forward on the new account.
+            $this->recalculateBalancesForAccount($newAccountId, $data['date'] ?? $original['date']);
+
+            $this->db->commit();
+            return $this->getById($id);
+
+        } catch (Exception $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Recalculates all transaction balances for a specific account from a given date.
+     *
+     * @param string $accountId The UUID of the account.
+     * @param string $fromDate The start date for recalculation (Y-m-d).
+     */
+    private function recalculateBalancesForAccount($accountId, $fromDate)
+    {
+        // Get the balance of the last transaction *before* the fromDate.
+        $lastTxBefore = $this->db->fetchOne(
+            "SELECT balance_after FROM transactions WHERE account_id = ? AND date < ? ORDER BY date DESC, created_at DESC LIMIT 1",
+            [$accountId, $fromDate]
+        );
+
+        // If no prior transaction, get the account's initial balance (tricky, so we get the earliest balance).
+        if (!$lastTxBefore) {
+            $earliestTx = $this->db->fetchOne(
+                "SELECT amount, type FROM transactions WHERE account_id = ? ORDER BY date ASC, created_at ASC LIMIT 1",
+                [$accountId]
+            );
+            $lastBalance = $earliestTx ? ($earliestTx['balance_after'] - $earliestTx['amount']) : 0; // Approximate initial
+        } else {
+            $lastBalance = $lastTxBefore['balance_after'];
+        }
+
+        // Get all transactions to recalculate
+        $transactionsToUpdate = $this->db->fetchAll(
+            "SELECT id, type, amount FROM transactions WHERE account_id = ? AND date >= ? ORDER BY date ASC, created_at ASC",
+            [$accountId, $fromDate]
+        );
+
+        foreach ($transactionsToUpdate as $tx) {
+            $lastBalance = $this->calculateNewBalance(['balance' => $lastBalance], $tx['type'], $tx['amount']);
+            $this->db->execute("UPDATE transactions SET balance_after = ? WHERE id = ?", [$lastBalance, $tx['id']]);
+        }
+
+        // Finally, update the main account balance
+        $this->updateAccountBalance($accountId, $lastBalance);
+    }
 }

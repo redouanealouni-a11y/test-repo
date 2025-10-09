@@ -19,7 +19,7 @@ try {
     $path = $_SERVER['PATH_INFO'] ?? '';
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
 
     // GET /api/categories - Récupérer toutes les catégories
     if ($method === 'GET' && empty($path)) {
@@ -35,8 +35,8 @@ try {
     }
 
     // GET /api/categories/{id} - Récupérer une catégorie par ID
-    elseif ($method === 'GET' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'GET' && preg_match('/^\/(\d+)$/', $path, $matches)) {
+        $id = $matches[1];
         $category = $db->fetchOne(
             "SELECT * FROM categories WHERE id = ? AND is_active = TRUE",
             [$id]
@@ -46,10 +46,7 @@ try {
             handleError('Catégorie non trouvée', 404);
         }
 
-        jsonResponse([
-            'success' => true,
-            'data' => $category
-        ]);
+        jsonResponse(['success' => true, 'data' => $category]);
     }
 
     // POST /api/categories - Créer une nouvelle catégorie
@@ -94,8 +91,8 @@ try {
     }
 
     // PUT /api/categories/{id} - Mettre à jour une catégorie
-    elseif ($method === 'PUT' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'PUT' && preg_match('/^\/(\d+)$/', $path, $matches)) {
+        $id = $matches[1];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -162,8 +159,8 @@ try {
     }
 
     // DELETE /api/categories/{id} - Supprimer une catégorie
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'DELETE' && preg_match('/^\/(\d+)$/', $path, $matches)) {
+        $id = $matches[1];
 
         // Vérifier que la catégorie existe
         $category = $db->fetchOne(

@@ -531,7 +531,10 @@ function updateTransactionsTable(transactions) {
                 ${transaction.balance_after ? sanitizeHTML(formatCurrency(transaction.balance_after)) : '-'}
             </td>
             <td class="px-4 py-3 text-center no-print">
-                <button onclick="deleteTransaction('${transaction.id}')" class="text-red-600 hover:text-red-800">
+                <button onclick="editTransaction('${transaction.id}')" class="text-blue-600 hover:text-blue-800 mr-2" title="Modifier">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button onclick="deleteTransaction('${transaction.id}')" class="text-red-600 hover:text-red-800" title="Supprimer">
                     <i class="fas fa-trash"></i>
                 </button>
             </td>
@@ -541,8 +544,51 @@ function updateTransactionsTable(transactions) {
 
 // Gestion des transactions
 function openTransactionModal() {
+    editingId = null;
+    document.getElementById('transactionForm').reset();
+    document.querySelector('#transactionModal h3').textContent = 'Nouvelle Transaction';
+    document.querySelector('#transactionModal button[onclick="saveTransaction(false)"]').textContent = 'Valider et fermer';
+    document.querySelector('#transactionModal button[onclick="saveTransaction(true)"]').style.display = 'inline-block';
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('transaction-date').value = today;
+
     document.getElementById('transactionModal').style.display = 'block';
-    resetTransactionForm();
+}
+
+async function editTransaction(id) {
+    try {
+        const response = await apiCall(`/transactions.php/${id}`);
+        const transaction = response.data;
+
+        if (!transaction) {
+            showNotification('Transaction non trouvée.', 'error');
+            return;
+        }
+
+        editingId = id;
+
+        // Populate the form
+        document.getElementById('transaction-type').value = transaction.type;
+        document.getElementById('transaction-account').value = transaction.account_id;
+        document.getElementById('transaction-description').value = transaction.description;
+        document.getElementById('transaction-amount').value = transaction.amount;
+        document.getElementById('transaction-date').value = transaction.date;
+        document.getElementById('transaction-category').value = transaction.category_id || '';
+        document.getElementById('transaction-tiers').value = transaction.tiers_id || '';
+
+        // Change modal title and button text for editing
+        document.querySelector('#transactionModal h3').textContent = 'Modifier la Transaction';
+        document.querySelector('#transactionModal button[onclick="saveTransaction(false)"]').textContent = 'Enregistrer les modifications';
+        document.querySelector('#transactionModal button[onclick="saveTransaction(true)"]').style.display = 'none'; // Hide "add and continue"
+
+        // Open the modal
+        document.getElementById('transactionModal').style.display = 'block';
+
+    } catch (error) {
+        console.error('Erreur lors du chargement de la transaction pour modification:', error);
+        showNotification(error.message, 'error');
+    }
 }
 
 function closeTransactionModal() {
@@ -566,40 +612,42 @@ async function saveTransaction(continueAdding = false) {
             category_id: document.getElementById('transaction-category').value || null,
             tiers_id: document.getElementById('transaction-tiers').value || null
         };
-        
+
         if (!formData.type || !formData.description || !formData.amount || !formData.account_id) {
             showNotification('Veuillez remplir tous les champs obligatoires', 'error');
             return;
         }
-        
+
         if (formData.amount <= 0) {
             showNotification('Le montant doit être positif', 'error');
             return;
         }
-        
-        await apiCall('/transactions.php', {
-            method: 'POST',
+
+        const method = editingId ? 'PUT' : 'POST';
+        const url = editingId ? `/transactions.php/${editingId}` : '/transactions.php';
+
+        await apiCall(url, {
+            method: method,
             body: formData
         });
-        
-        showNotification('Transaction enregistrée avec succès', 'success');
-        
+
+        const message = editingId ? 'Transaction mise à jour avec succès' : 'Transaction enregistrée avec succès';
+        showNotification(message, 'success');
+
         await loadAllData();
-        await loadTransactions();
+        await updateTransactionsDisplay(); // Always update the main transaction list
         updateAllDisplays();
-        
+
         if (currentSection === 'dashboard') {
             updateDashboard();
-        } else if (currentSection === 'transactions') {
-            updateTransactionsDisplay();
         }
-        
-        if (continueAdding) {
-            resetTransactionForm();
+
+        if (continueAdding && !editingId) {
+            openTransactionModal(); // Reset for new entry
         } else {
             closeTransactionModal();
         }
-        
+
     } catch (error) {
         console.error('Erreur lors de l\'enregistrement:', error);
         showNotification(error.message, 'error');
