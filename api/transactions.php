@@ -35,7 +35,31 @@ try {
         jsonResponse(['success' => true, 'data' => $stats]);
     }
 
-    // GET /api/transactions
+    // This block must come before the general 'GET' for the root,
+    // to ensure specific actions are handled first.
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // This block must come before the general 'GET' for the root,
+    // to ensure specific actions are handled first.
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // GET /api/transactions - Get all transactions (with filters)
     elseif ($method === 'GET' && empty($path)) {
         $filters = [
             'limit'      => $_GET['limit'] ?? 50,
@@ -54,6 +78,20 @@ try {
     elseif ($method === 'POST' && empty($path)) {
         $newTransaction = $transactionHandler->create($input);
         jsonResponse(['success' => true, 'message' => 'Transaction créée avec succès', 'data' => $newTransaction], 201);
+    }
+
+    // PUT /api/transactions?id={id} - Update a transaction
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $updatedTransaction = $transactionHandler->update($id, $input);
+        jsonResponse(['success' => true, 'message' => 'Transaction mise à jour avec succès', 'data' => $updatedTransaction]);
+    }
+
+    // DELETE /api/transactions?id={id} - Delete a transaction
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transactionHandler->delete($id);
+        jsonResponse(['success' => true, 'message' => 'Transaction supprimée avec succès']);
     }
 
     // POST /api/transactions/transfer
