@@ -12,7 +12,9 @@
     <style>
         .sidebar-active { background-color: #3b82f6; color: white; }
         .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
-        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border-radius: 8px; width: 90%; max-width: 600px; }
+        .modal-content { background-color: #fefefe; margin: 5% auto; border-radius: 8px; width: 90%; max-width: 600px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .modal-header { padding: 1rem; border-bottom: 1px solid #e5e7eb; cursor: move; }
+        .modal-body { padding: 1rem; }
         .chart-container { height: 400px; }
         @media print { 
             .no-print { display: none !important; } 
@@ -560,13 +562,14 @@
     <!-- Transaction Modal -->
     <div id="transactionModal" class="modal">
         <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
+            <div class="modal-header">
                 <h3 class="text-lg font-semibold">Nouvelle Transaction</h3>
                 <button onclick="closeTransactionModal()" class="text-gray-500 hover:text-gray-700">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form id="transactionForm">
+            <div class="modal-body">
+                <form id="transactionForm">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Type *</label>
@@ -617,20 +620,22 @@
                         Ajouter et continuer
                     </button>
                 </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
 
     <!-- Transfer Modal -->
     <div id="transferModal" class="modal">
         <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
+            <div class="modal-header">
                 <h3 class="text-lg font-semibold">Virement de Fonds</h3>
                 <button onclick="closeTransferModal()" class="text-gray-500 hover:text-gray-700">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form id="transferForm">
+            <div class="modal-body">
+                <form id="transferForm">
                 <div class="space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -663,20 +668,22 @@
                         Effectuer le virement
                     </button>
                 </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
 
     <!-- Account Modal -->
     <div id="accountModal" class="modal">
         <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
+            <div class="modal-header">
                 <h3 id="accountModalTitle" class="text-lg font-semibold">Nouveau Compte</h3>
                 <button onclick="closeAccountModal()" class="text-gray-500 hover:text-gray-700">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form id="accountForm">
+            <div class="modal-body">
+                <form id="accountForm">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Nom *</label>
@@ -703,20 +710,22 @@
                         Enregistrer
                     </button>
                 </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
 
     <!-- Tiers Modal -->
     <div id="tiersModal" class="modal">
         <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
+            <div class="modal-header">
                 <h3 id="tiersModalTitle" class="text-lg font-semibold">Nouveau Tiers</h3>
                 <button onclick="closeTiersModal()" class="text-gray-500 hover:text-gray-700">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form id="tiersForm">
+            <div class="modal-body">
+                <form id="tiersForm">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Code</label>
@@ -759,7 +768,8 @@
                         Enregistrer
                     </button>
                 </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
 

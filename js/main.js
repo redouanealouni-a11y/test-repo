@@ -1591,3 +1591,32 @@ async function refreshData() {
         showNotification('Erreur lors de l\'actualisation: ' + error.message, 'error');
     }
 }
+
+// Draggable Modals
+document.querySelectorAll('.modal').forEach(makeDraggable);
+
+function makeDraggable(modal) {
+    const header = modal.querySelector('.modal-header');
+    let isDragging = false;
+    let offset = { x: 0, y: 0 };
+
+    if (header) {
+        header.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            offset.x = e.clientX - modal.offsetLeft;
+            offset.y = e.clientY - modal.offsetTop;
+            modal.style.position = 'absolute'; // Necessary for top/left to work
+        });
+    }
+
+    document.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        e.preventDefault();
+        modal.style.left = `${e.clientX - offset.x}px`;
+        modal.style.top = `${e.clientY - offset.y}px`;
+    });
+}

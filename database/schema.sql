@@ -140,7 +140,7 @@ SELECT
 
 -- Vue pour les transactions avec détails
 CREATE OR REPLACE VIEW v_transactions_details AS
-SELECT 
+SELECT
     t.id,
     t.type,
     t.description,
@@ -150,6 +150,9 @@ SELECT
     t.transfer_ref,
     t.notes,
     t.created_at,
+    t.account_id,
+    t.tiers_id,
+    t.category_id,
     c.name as account_name,
     c.type as account_type,
     tiers.raison_sociale as tiers_name,
