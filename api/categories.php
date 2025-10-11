@@ -21,8 +21,23 @@ try {
     // Parse input data
     $input = get_request_input();
 
+    // GET /api/categories?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $category = $db->fetchOne(
+            "SELECT * FROM categories WHERE id = ? AND is_active = TRUE",
+            [$id]
+        );
+
+        if (!$category) {
+            handleError('Catégorie non trouvée', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $category]);
+    }
+
     // GET /api/categories - Récupérer toutes les catégories
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $categories = $db->fetchAll(
             "SELECT * FROM categories WHERE is_active = TRUE ORDER BY name ASC"
         );

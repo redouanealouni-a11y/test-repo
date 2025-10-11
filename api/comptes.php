@@ -22,8 +22,20 @@ try {
     // Parse input data
     $input = get_request_input();
 
+    // GET /api/comptes?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $compteData = $compte->getById($id);
+
+        if (!$compteData) {
+            handleError('Compte non trouvé', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $compteData]);
+    }
+
     // GET /api/comptes - Récupérer tous les comptes
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $type = $_GET['type'] ?? null;
         $comptes = $compte->getAll($type);
 

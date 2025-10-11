@@ -22,8 +22,20 @@ try {
     // Parse input data
     $input = get_request_input();
 
+    // GET /api/tiers?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $tiersData = $tiers->getById($id);
+
+        if (!$tiersData) {
+            handleError('Tiers non trouvé', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $tiersData]);
+    }
+
     // GET /api/tiers - Récupérer tous les tiers
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $type = $_GET['type'] ?? null;
         $tiersData = $tiers->getAll($type);
 
