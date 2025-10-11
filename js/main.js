@@ -840,7 +840,7 @@ async function saveTiers() {
         }
         
         const method = editingId ? 'PUT' : 'POST';
-        const url = editingId ? `/tiers.php/${editingId}` : '/tiers.php';
+        const url = editingId ? `/tiers.php?id=${editingId}` : '/tiers.php';
         
         await apiCall(url, {
             method: method,
@@ -1044,7 +1044,7 @@ async function saveAccount() {
         }
         
         const method = editingId ? 'PUT' : 'POST';
-        const url = editingId ? `/comptes.php/${editingId}` : '/comptes.php';
+        const url = editingId ? `/comptes.php?id=${editingId}` : '/comptes.php';
         
         await apiCall(url, {
             method: method,
@@ -1288,7 +1288,7 @@ async function deleteCategory(id) {
     }
     
     try {
-        await apiCall(`/categories.php/${id}`, {
+        await apiCall(`/categories.php?id=${id}`, {
             method: 'DELETE'
         });
         
