@@ -167,10 +167,10 @@ class Transaction
         }
 
         $limit = isset($filters['limit']) ? intval($filters['limit']) : 50;
-        $params[] = $limit;
 
         $sql = "SELECT * FROM v_transactions_details t WHERE " . implode(' AND ', $where) . " ORDER BY t.date DESC, t.created_at DESC LIMIT ?";
 
+        $params[] = $limit;
         return $this->db->fetchAll($sql, $params);
     }
 
