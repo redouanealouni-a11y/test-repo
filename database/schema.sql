@@ -133,14 +133,14 @@ ON CONFLICT (name) DO NOTHING;
 -- Vue pour les statistiques rapides
 CREATE OR REPLACE VIEW v_stats AS
 SELECT 
-    (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'recette') as total_recettes,
-    (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'depense') as total_depenses,
+    (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type IN ('recette', 'virement_credit')) as total_recettes,
+    (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type IN ('depense', 'virement_debit')) as total_depenses,
     (SELECT COUNT(*) FROM transactions) as total_transactions,
     (SELECT COALESCE(SUM(balance), 0) FROM comptes WHERE is_active = TRUE) as total_balance;
 
 -- Vue pour les transactions avec détails
 CREATE OR REPLACE VIEW v_transactions_details AS
-SELECT 
+SELECT
     t.id,
     t.type,
     t.description,
@@ -150,6 +150,9 @@ SELECT
     t.transfer_ref,
     t.notes,
     t.created_at,
+    t.account_id,
+    t.tiers_id,
+    t.category_id,
     c.name as account_name,
     c.type as account_type,
     tiers.raison_sociale as tiers_name,

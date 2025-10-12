@@ -132,6 +132,23 @@ function validateNumber($value, $field_name = 'valeur')
     return null;
 }
 
+if (!function_exists('get_request_input')) {
+    /**
+     * Gets the raw JSON input from the request body.
+     * This is wrapped in a function to allow for easier testing.
+     * When API_TESTING_MODE is true, it can return a global mock variable.
+     *
+     * @return array The decoded JSON data.
+     */
+    function get_request_input()
+    {
+        if (defined('API_TESTING_MODE') && isset($GLOBALS['mock_input'])) {
+            return $GLOBALS['mock_input'];
+        }
+        return json_decode(file_get_contents('php://input'), true) ?? [];
+    }
+}
+
 /**
  * Validates that a value is a valid email address.
  *

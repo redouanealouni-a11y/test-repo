@@ -20,10 +20,22 @@ try {
     $path = $_SERVER['PATH_INFO'] ?? '';
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
+
+    // GET /api/tiers?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $tiersData = $tiers->getById($id);
+
+        if (!$tiersData) {
+            handleError('Tiers non trouvé', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $tiersData]);
+    }
 
     // GET /api/tiers - Récupérer tous les tiers
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $type = $_GET['type'] ?? null;
         $tiersData = $tiers->getAll($type);
 
@@ -79,19 +91,16 @@ try {
         ]);
     }
 
-    // GET /api/tiers/{id} - Récupérer un tiers par ID
-    elseif ($method === 'GET' && !empty($path) && !strpos($path, '/')) {
-        $id = trim($path, '/');
+    // GET /api/tiers?id={id} - Récupérer un tiers par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $tiersData = $tiers->getById($id);
 
         if (!$tiersData) {
             handleError('Tiers non trouvé', 404);
         }
 
-        jsonResponse([
-            'success' => true,
-            'data' => $tiersData
-        ]);
+        jsonResponse(['success' => true, 'data' => $tiersData]);
     }
 
     // GET /api/tiers/{id}/stats - Récupérer les statistiques d'un tiers
@@ -134,42 +143,27 @@ try {
         ], 201);
     }
 
-    // PUT /api/tiers/{id} - Mettre à jour un tiers
-    elseif ($method === 'PUT' && !empty($path) && !strpos($path, '/')) {
-        $id = trim($path, '/');
+    // PUT /api/tiers?id={id} - Mettre à jour un tiers
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
         }
 
-        $updatedTiers = $tiers->update($id, $input);
-
-        jsonResponse([
-            'success' => true,
-            'message' => 'Tiers mis à jour avec succès',
-            'data' => $updatedTiers
-        ]);
-    }
-
-    // PUT /api/tiers/{id}/solde - Mettre à jour le solde d'un tiers
-    elseif ($method === 'PUT' && preg_match('/^\/([^\/]+)\/solde$/', $path, $matches)) {
-        $id = $matches[1];
-
-        if (!isset($input['amount']) || !isset($input['operation'])) {
-            handleError('Montant et opération requis', 400);
+        // Check if this is a solde update
+        if (isset($input['operation']) && isset($input['amount'])) {
+            $tiers->updateSolde($id, $input['amount'], $input['operation']);
+            jsonResponse(['success' => true, 'message' => 'Solde mis à jour avec succès']);
+        } else {
+            $updatedTiers = $tiers->update($id, $input);
+            jsonResponse(['success' => true, 'message' => 'Tiers mis à jour avec succès', 'data' => $updatedTiers]);
         }
-
-        $tiers->updateSolde($id, $input['amount'], $input['operation']);
-
-        jsonResponse([
-            'success' => true,
-            'message' => 'Solde mis à jour avec succès'
-        ]);
     }
 
-    // DELETE /api/tiers/{id} - Supprimer un tiers
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    // DELETE /api/tiers?id={id} - Supprimer un tiers
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier si le tiers peut être supprimé
         if (!$tiers->canDelete($id)) {

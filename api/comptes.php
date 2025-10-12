@@ -20,10 +20,22 @@ try {
     $path = $_SERVER['PATH_INFO'] ?? '';
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
+
+    // GET /api/comptes?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $compteData = $compte->getById($id);
+
+        if (!$compteData) {
+            handleError('Compte non trouvé', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $compteData]);
+    }
 
     // GET /api/comptes - Récupérer tous les comptes
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $type = $_GET['type'] ?? null;
         $comptes = $compte->getAll($type);
 
@@ -73,19 +85,16 @@ try {
         ]);
     }
 
-    // GET /api/comptes/{id} - Récupérer un compte par ID
-    elseif ($method === 'GET' && !empty($path) && !strpos($path, '/')) {
-        $id = trim($path, '/');
+    // GET /api/comptes?id={id} - Récupérer un compte par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $compteData = $compte->getById($id);
 
         if (!$compteData) {
             handleError('Compte non trouvé', 404);
         }
 
-        jsonResponse([
-            'success' => true,
-            'data' => $compteData
-        ]);
+        jsonResponse(['success' => true, 'data' => $compteData]);
     }
 
     // GET /api/comptes/{id}/stats - Récupérer les statistiques d'un compte
@@ -128,9 +137,9 @@ try {
         ], 201);
     }
 
-    // PUT /api/comptes/{id} - Mettre à jour un compte
-    elseif ($method === 'PUT' && !empty($path)) {
-        $id = trim($path, '/');
+    // PUT /api/comptes?id={id} - Mettre à jour un compte
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -138,16 +147,12 @@ try {
 
         $updatedCompte = $compte->update($id, $input);
 
-        jsonResponse([
-            'success' => true,
-            'message' => 'Compte mis à jour avec succès',
-            'data' => $updatedCompte
-        ]);
+        jsonResponse(['success' => true, 'message' => 'Compte mis à jour avec succès', 'data' => $updatedCompte]);
     }
 
-    // DELETE /api/comptes/{id} - Supprimer un compte
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    // DELETE /api/comptes?id={id} - Supprimer un compte
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier si le compte peut être supprimé
         if (!$compte->canDelete($id)) {
@@ -156,10 +161,7 @@ try {
 
         $compte->delete($id);
 
-        jsonResponse([
-            'success' => true,
-            'message' => 'Compte supprimé avec succès'
-        ]);
+        jsonResponse(['success' => true, 'message' => 'Compte supprimé avec succès']);
     } else {
         handleError('Endpoint non trouvé', 404);
     }

@@ -16,7 +16,7 @@ function sanitizeHTML(str) {
 }
 
 // Configuration de l'API
-const API_BASE = '/caisse-regie/api';
+const API_BASE = './api';
 
 // Variables globales
 let currentSection = 'dashboard';
@@ -113,11 +113,17 @@ async function apiCall(endpoint, options = {}) {
             throw new Error(errorData.error || `Erreur HTTP: ${response.status}`);
         }
         
-        const data = await response.json();
-        if (!data.success) {
-            throw new Error(data.error || 'Réponse API non réussie');
+        const text = await response.text();
+        // Handle successful but empty responses (e.g., for DELETE)
+        if (!text) {
+            return { success: true };
         }
-        
+
+        const data = JSON.parse(text);
+        if (data.error === true || data.success === false) {
+            throw new Error(data.message || 'Réponse API non réussie');
+        }
+
         return data;
         
     } catch (error) {
@@ -311,7 +317,7 @@ async function updateDashboard() {
         let stats = { total_recettes: 0, total_depenses: 0, total_transactions: 0 };
         try {
             const statsResponse = await Promise.race([
-                apiCall('/transactions.php/stats'),
+                apiCall('/transactions.php?action=stats'),
                 new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout stats')), 5000))
             ]);
             
@@ -531,7 +537,10 @@ function updateTransactionsTable(transactions) {
                 ${transaction.balance_after ? sanitizeHTML(formatCurrency(transaction.balance_after)) : '-'}
             </td>
             <td class="px-4 py-3 text-center no-print">
-                <button onclick="deleteTransaction('${transaction.id}')" class="text-red-600 hover:text-red-800">
+                <button onclick="editTransaction('${transaction.id}')" class="text-blue-600 hover:text-blue-800 mr-2" title="Modifier">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button onclick="deleteTransaction('${transaction.id}')" class="text-red-600 hover:text-red-800" title="Supprimer">
                     <i class="fas fa-trash"></i>
                 </button>
             </td>
@@ -541,8 +550,51 @@ function updateTransactionsTable(transactions) {
 
 // Gestion des transactions
 function openTransactionModal() {
+    editingId = null;
+    document.getElementById('transactionForm').reset();
+    document.querySelector('#transactionModal h3').textContent = 'Nouvelle Transaction';
+    document.querySelector('#transactionModal button[onclick="saveTransaction(false)"]').textContent = 'Valider et fermer';
+    document.querySelector('#transactionModal button[onclick="saveTransaction(true)"]').style.display = 'inline-block';
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('transaction-date').value = today;
+
     document.getElementById('transactionModal').style.display = 'block';
-    resetTransactionForm();
+}
+
+async function editTransaction(id) {
+    try {
+        const response = await apiCall(`/transactions.php?id=${id}`);
+        const transaction = response.data;
+
+        if (!transaction) {
+            showNotification('Transaction non trouvée.', 'error');
+            return;
+        }
+
+        editingId = id;
+
+        // Populate the form
+        document.getElementById('transaction-type').value = transaction.type;
+        document.getElementById('transaction-account').value = transaction.account_id;
+        document.getElementById('transaction-description').value = transaction.description;
+        document.getElementById('transaction-amount').value = transaction.amount;
+        document.getElementById('transaction-date').value = transaction.date;
+        document.getElementById('transaction-category').value = transaction.category_id || '';
+        document.getElementById('transaction-tiers').value = transaction.tiers_id || '';
+
+        // Change modal title and button text for editing
+        document.querySelector('#transactionModal h3').textContent = 'Modifier la Transaction';
+        document.querySelector('#transactionModal button[onclick="saveTransaction(false)"]').textContent = 'Enregistrer les modifications';
+        document.querySelector('#transactionModal button[onclick="saveTransaction(true)"]').style.display = 'none'; // Hide "add and continue"
+
+        // Open the modal
+        document.getElementById('transactionModal').style.display = 'block';
+
+    } catch (error) {
+        console.error('Erreur lors du chargement de la transaction pour modification:', error);
+        showNotification(error.message, 'error');
+    }
 }
 
 function closeTransactionModal() {
@@ -566,40 +618,42 @@ async function saveTransaction(continueAdding = false) {
             category_id: document.getElementById('transaction-category').value || null,
             tiers_id: document.getElementById('transaction-tiers').value || null
         };
-        
+
         if (!formData.type || !formData.description || !formData.amount || !formData.account_id) {
             showNotification('Veuillez remplir tous les champs obligatoires', 'error');
             return;
         }
-        
+
         if (formData.amount <= 0) {
             showNotification('Le montant doit être positif', 'error');
             return;
         }
-        
-        await apiCall('/transactions.php', {
-            method: 'POST',
+
+        const method = editingId ? 'PUT' : 'POST';
+        const url = editingId ? `/transactions.php?id=${editingId}` : '/transactions.php';
+
+        await apiCall(url, {
+            method: method,
             body: formData
         });
-        
-        showNotification('Transaction enregistrée avec succès', 'success');
-        
+
+        const message = editingId ? 'Transaction mise à jour avec succès' : 'Transaction enregistrée avec succès';
+        showNotification(message, 'success');
+
         await loadAllData();
-        await loadTransactions();
+        await updateTransactionsDisplay(); // Always update the main transaction list
         updateAllDisplays();
-        
+
         if (currentSection === 'dashboard') {
             updateDashboard();
-        } else if (currentSection === 'transactions') {
-            updateTransactionsDisplay();
         }
-        
-        if (continueAdding) {
-            resetTransactionForm();
+
+        if (continueAdding && !editingId) {
+            openTransactionModal(); // Reset for new entry
         } else {
             closeTransactionModal();
         }
-        
+
     } catch (error) {
         console.error('Erreur lors de l\'enregistrement:', error);
         showNotification(error.message, 'error');
@@ -610,9 +664,9 @@ async function deleteTransaction(id) {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette transaction ?')) {
         return;
     }
-    
+
     try {
-        await apiCall(`/transactions.php/${id}`, {
+        await apiCall(`/transactions.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -786,7 +840,7 @@ async function saveTiers() {
         }
         
         const method = editingId ? 'PUT' : 'POST';
-        const url = editingId ? `/tiers.php/${editingId}` : '/tiers.php';
+        const url = editingId ? `/tiers.php?id=${editingId}` : '/tiers.php';
         
         await apiCall(url, {
             method: method,
@@ -810,7 +864,7 @@ async function saveTiers() {
 
 async function editTiers(id) {
     try {
-        const response = await apiCall(`/tiers.php/${id}`);
+        const response = await apiCall(`/tiers.php?id=${id}`);
         const tiers = response.data;
         
         if (!tiers) {
@@ -849,7 +903,7 @@ async function deleteTiers(id) {
     }
     
     try {
-        await apiCall(`/tiers.php/${id}`, {
+        await apiCall(`/tiers.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -990,7 +1044,7 @@ async function saveAccount() {
         }
         
         const method = editingId ? 'PUT' : 'POST';
-        const url = editingId ? `/comptes.php/${editingId}` : '/comptes.php';
+        const url = editingId ? `/comptes.php?id=${editingId}` : '/comptes.php';
         
         await apiCall(url, {
             method: method,
@@ -1019,7 +1073,7 @@ async function saveAccount() {
 
 async function editAccount(id) {
     try {
-        const response = await apiCall(`/comptes.php/${id}`);
+        const response = await apiCall(`/comptes.php?id=${id}`);
         const compte = response.data;
         
         if (!compte) {
@@ -1061,7 +1115,7 @@ async function deleteAccount(id) {
     }
     
     try {
-        await apiCall(`/comptes.php/${id}`, {
+        await apiCall(`/comptes.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -1234,7 +1288,7 @@ async function deleteCategory(id) {
     }
     
     try {
-        await apiCall(`/categories.php/${id}`, {
+        await apiCall(`/categories.php?id=${id}`, {
             method: 'DELETE'
         });
         
@@ -1536,4 +1590,33 @@ async function refreshData() {
         showConnectionStatus('error', 'Erreur');
         showNotification('Erreur lors de l\'actualisation: ' + error.message, 'error');
     }
+}
+
+// Draggable Modals
+document.querySelectorAll('.modal').forEach(makeDraggable);
+
+function makeDraggable(modal) {
+    const header = modal.querySelector('.modal-header');
+    let isDragging = false;
+    let offset = { x: 0, y: 0 };
+
+    if (header) {
+        header.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            offset.x = e.clientX - modal.offsetLeft;
+            offset.y = e.clientY - modal.offsetTop;
+            modal.style.position = 'absolute'; // Necessary for top/left to work
+        });
+    }
+
+    document.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        e.preventDefault();
+        modal.style.left = `${e.clientX - offset.x}px`;
+        modal.style.top = `${e.clientY - offset.y}px`;
+    });
 }

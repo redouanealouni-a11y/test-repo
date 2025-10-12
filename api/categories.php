@@ -19,10 +19,25 @@ try {
     $path = $_SERVER['PATH_INFO'] ?? '';
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
+
+    // GET /api/categories?id={id} - This must come before the general GET
+    if ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $category = $db->fetchOne(
+            "SELECT * FROM categories WHERE id = ? AND is_active = TRUE",
+            [$id]
+        );
+
+        if (!$category) {
+            handleError('Catégorie non trouvée', 404);
+        }
+
+        jsonResponse(['success' => true, 'data' => $category]);
+    }
 
     // GET /api/categories - Récupérer toutes les catégories
-    if ($method === 'GET' && empty($path)) {
+    elseif ($method === 'GET' && empty($path)) {
         $categories = $db->fetchAll(
             "SELECT * FROM categories WHERE is_active = TRUE ORDER BY name ASC"
         );
@@ -34,9 +49,9 @@ try {
         ]);
     }
 
-    // GET /api/categories/{id} - Récupérer une catégorie par ID
-    elseif ($method === 'GET' && !empty($path)) {
-        $id = trim($path, '/');
+    // GET /api/categories?id={id} - Récupérer une catégorie par ID
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
         $category = $db->fetchOne(
             "SELECT * FROM categories WHERE id = ? AND is_active = TRUE",
             [$id]
@@ -46,10 +61,7 @@ try {
             handleError('Catégorie non trouvée', 404);
         }
 
-        jsonResponse([
-            'success' => true,
-            'data' => $category
-        ]);
+        jsonResponse(['success' => true, 'data' => $category]);
     }
 
     // POST /api/categories - Créer une nouvelle catégorie
@@ -93,9 +105,9 @@ try {
         }
     }
 
-    // PUT /api/categories/{id} - Mettre à jour une catégorie
-    elseif ($method === 'PUT' && !empty($path)) {
-        $id = trim($path, '/');
+    // PUT /api/categories?id={id} - Mettre à jour une catégorie
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         if (empty($input)) {
             handleError('Données manquantes', 400);
@@ -161,9 +173,9 @@ try {
         }
     }
 
-    // DELETE /api/categories/{id} - Supprimer une catégorie
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    // DELETE /api/categories?id={id} - Supprimer une catégorie
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
 
         // Vérifier que la catégorie existe
         $category = $db->fetchOne(

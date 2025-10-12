@@ -18,18 +18,14 @@ try {
     $transactionHandler = new Transaction();
     $method = $_SERVER['REQUEST_METHOD'];
 
-    // Determine the requested path
+    // Determine the requested path, prioritizing a simple `action` parameter for reliability
     $path = $_SERVER['PATH_INFO'] ?? '';
-    if (empty($path)) {
-        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-        $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-        if ($uri && $scriptName) {
-            $path = str_replace($scriptName, '', $uri);
-        }
+    if (empty($path) && !empty($_GET['action'])) {
+        $path = '/' . $_GET['action'];
     }
 
     // Parse input data
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+    $input = get_request_input();
 
     // --- Route based on method and path ---
 
@@ -39,7 +35,31 @@ try {
         jsonResponse(['success' => true, 'data' => $stats]);
     }
 
-    // GET /api/transactions
+    // This block must come before the general 'GET' for the root,
+    // to ensure specific actions are handled first.
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // This block must come before the general 'GET' for the root,
+    // to ensure specific actions are handled first.
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // GET /api/transactions - Get all transactions (with filters)
     elseif ($method === 'GET' && empty($path)) {
         $filters = [
             'limit'      => $_GET['limit'] ?? 50,
@@ -60,6 +80,20 @@ try {
         jsonResponse(['success' => true, 'message' => 'Transaction créée avec succès', 'data' => $newTransaction], 201);
     }
 
+    // PUT /api/transactions?id={id} - Update a transaction
+    elseif ($method === 'PUT' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $updatedTransaction = $transactionHandler->update($id, $input);
+        jsonResponse(['success' => true, 'message' => 'Transaction mise à jour avec succès', 'data' => $updatedTransaction]);
+    }
+
+    // DELETE /api/transactions?id={id} - Delete a transaction
+    elseif ($method === 'DELETE' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transactionHandler->delete($id);
+        jsonResponse(['success' => true, 'message' => 'Transaction supprimée avec succès']);
+    }
+
     // POST /api/transactions/transfer
     elseif ($method === 'POST' && $path === '/transfer') {
         $result = $transactionHandler->createTransfer(
@@ -72,10 +106,27 @@ try {
     }
 
     // DELETE /api/transactions/{id}
-    elseif ($method === 'DELETE' && !empty($path)) {
-        $id = trim($path, '/');
+    elseif ($method === 'DELETE' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
         $transactionHandler->delete($id);
         jsonResponse(['success' => true, 'message' => 'Transaction supprimée avec succès']);
+    }
+
+    // GET /api/transactions?id={id} - Get a single transaction
+    elseif ($method === 'GET' && !empty($_GET['id'])) {
+        $id = $_GET['id'];
+        $transaction = $transactionHandler->getById($id);
+        if (!$transaction) {
+            handleError('Transaction non trouvée', 404);
+        }
+        jsonResponse(['success' => true, 'data' => $transaction]);
+    }
+
+    // PUT /api/transactions/{id}
+    elseif ($method === 'PUT' && preg_match('/^\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $path, $matches)) {
+        $id = $matches[1];
+        $updatedTransaction = $transactionHandler->update($id, $input);
+        jsonResponse(['success' => true, 'message' => 'Transaction mise à jour avec succès', 'data' => $updatedTransaction]);
     }
 
     // No route matched
